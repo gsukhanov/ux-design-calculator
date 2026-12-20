@@ -82,6 +82,9 @@ export default function Keypad({
           <Key variant="light" color="teal" onClick={() => onKey('√')} label="square root">
             √
           </Key>
+          <Key variant="light" color="teal" onClick={() => onKey('nthRoot')} label="nth root">
+            ⁿ√
+          </Key>
           <Key variant="light" color="teal" onClick={() => onKey('^2')} label="square">
             x²
           </Key>

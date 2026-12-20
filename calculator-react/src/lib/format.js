@@ -50,6 +50,8 @@ function nodeText(node) {
       return `${wrapRow(node.base)}^(${wrapRow(node.exponent)})`
     case 'root':
       return `√(${rowText(node.radicand)})`
+    case 'nthRoot':
+      return `√[${rowText(node.index)}](${rowText(node.radicand)})`
     case 'group':
       return `(${rowText(node.content)})`
     default:

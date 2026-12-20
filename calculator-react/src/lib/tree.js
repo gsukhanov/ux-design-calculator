@@ -33,6 +33,12 @@ export const powerNode = (base = [], exponent = []) => ({
   exponent,
 })
 export const rootNode = (radicand = []) => ({ id: nextId(), type: 'root', radicand })
+export const nthRootNode = (index = [], radicand = []) => ({
+  id: nextId(),
+  type: 'nthRoot',
+  index,
+  radicand,
+})
 export const groupNode = (content = []) => ({ id: nextId(), type: 'group', content })
 
 // Which child rows a structure has, in visual order.
@@ -40,6 +46,7 @@ export const FIELDS = {
   fraction: ['numerator', 'denominator'],
   power: ['base', 'exponent'],
   root: ['radicand'],
+  nthRoot: ['index', 'radicand'],
   group: ['content'],
 }
 
@@ -222,6 +229,31 @@ export function insertRoot(tree, cursor) {
   }
 }
 
+// The nth root has two rows: the degree and the radicand. If there is a value
+// directly to the left, it becomes the degree and typing continues in the
+// radicand, like `/` and `^` do for their first rows. Otherwise the new degree
+// slot is focused first.
+export function insertNthRoot(tree, cursor) {
+  const row = getRow(tree, cursor.path)
+  const previous = row[cursor.index - 1]
+  const canWrap = previous && previous.type !== 'op'
+
+  if (canWrap) {
+    const node = nthRootNode([previous], [])
+    const rootIndex = cursor.index - 1
+    return {
+      tree: setRow(tree, cursor.path, (r) => replaceAt(r, rootIndex, node)),
+      cursor: { path: [...cursor.path, { field: 'radicand', index: rootIndex }], index: 0 },
+    }
+  }
+
+  const node = nthRootNode([], [])
+  return {
+    tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), node, ...r.slice(cursor.index)]),
+    cursor: { path: [...cursor.path, { field: 'index', index: cursor.index }], index: 0 },
+  }
+}
+
 export function insertGroup(tree, cursor) {
   const node = groupNode([])
   return {
@@ -348,6 +380,7 @@ export function moveCursor(tree, cursor, direction) {
 const VERTICAL_PAIRS = {
   fraction: ['numerator', 'denominator'],
   power: ['exponent', 'base'],
+  nthRoot: ['index', 'radicand'],
 }
 
 // Arrow up/down moves between the two rows of the structure the cursor is in:

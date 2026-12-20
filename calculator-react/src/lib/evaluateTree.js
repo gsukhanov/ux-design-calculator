@@ -93,6 +93,19 @@ function evaluateNode(node) {
       if (radicand < 0) throw new CalcError('Square root of a negative number')
       return Math.sqrt(radicand)
     }
+    case 'nthRoot': {
+      const degree = evaluateRow(node.index)
+      if (!Number.isInteger(degree) || degree <= 0) {
+        throw new CalcError('Root index must be a positive integer')
+      }
+      const radicand = evaluateRow(node.radicand)
+      if (radicand < 0 && degree % 2 === 0) {
+        throw new CalcError('Even root of a negative number')
+      }
+      const value = radicand < 0 ? -Math.pow(-radicand, 1 / degree) : Math.pow(radicand, 1 / degree)
+      if (!Number.isFinite(value)) throw new CalcError('Result is not finite')
+      return value
+    }
     case 'group':
       return evaluateRow(node.content)
     default:

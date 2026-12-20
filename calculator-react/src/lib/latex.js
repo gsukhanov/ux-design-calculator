@@ -58,6 +58,9 @@ export function serialize(tree, cursor) {
       case 'root':
         inner = `\\sqrt{${child('radicand')}}`
         break
+      case 'nthRoot':
+        inner = `\\sqrt[${child('index')}]{${child('radicand')}}`
+        break
       case 'group':
         inner = `\\left(${child('content')}\\right)`
         break
