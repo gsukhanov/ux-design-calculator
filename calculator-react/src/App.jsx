@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Center, Paper, Stack, Text, Title } from '@mantine/core'
 import Display from './components/Display'
+import EditControls from './components/EditControls'
 import Keypad from './components/Keypad'
 import HistoryPanel from './components/HistoryPanel'
 import * as ops from './lib/tree.js'
 import { evaluateTree, formatValue } from './lib/evaluateTree.js'
 import { toPlainText } from './lib/format.js'
+import { useUndoableEditor } from './lib/useUndoableEditor.js'
 import './App.css'
 
 const HISTORY_KEY = 'calculator.history'
@@ -33,14 +35,34 @@ function readStoredFlag(key) {
 
 export default function App() {
   // The tree and the cursor live together so an edit can never leave the two out
-  // of step: every operation returns both.
-  const [editor, setEditor] = useState({ tree: ops.emptyTree(), cursor: ops.startCursor() })
+  // of step: every operation returns both. The hook adds undo/redo around the same
+  // object, so existing operations keep their shape.
+  const { editor, setEditor, undo, redo, canUndo, canRedo } = useUndoableEditor({
+    tree: ops.emptyTree(),
+    cursor: ops.startCursor(),
+  })
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [memory, setMemory] = useState(null)
   const [history, setHistory] = useState(readStoredHistory)
   const [scientific, setScientific] = useState(() => readStoredFlag(SCIENTIFIC_KEY))
   const [historyOpen, setHistoryOpen] = useState(false)
+
+  // Undoing is also an edit as far as the display is concerned: the previous
+  // result no longer belongs to the expression on screen.
+  const handleUndo = useCallback(() => {
+    if (!canUndo) return
+    setError('')
+    setResult(null)
+    undo()
+  }, [canUndo, undo])
+
+  const handleRedo = useCallback(() => {
+    if (!canRedo) return
+    setError('')
+    setResult(null)
+    redo()
+  }, [canRedo, redo])
 
   useEffect(() => {
     try {
@@ -248,6 +270,27 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [clearAll, handleBackspace, handleEvaluate, handleKey, move, moveVertical])
 
+  // The main key handler deliberately ignores modified keys, so undo/redo get
+  // their own listener for Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl+Y.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+      const key = event.key.toLowerCase()
+
+      if (key === 'z') {
+        event.preventDefault()
+        if (event.shiftKey) handleRedo()
+        else handleUndo()
+      } else if (key === 'y') {
+        event.preventDefault()
+        handleRedo()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [handleRedo, handleUndo])
+
   const label = `Expression: ${toPlainText(editor.tree)}`
 
   return (
@@ -271,6 +314,13 @@ export default function App() {
             result={result}
             error={error}
             memorySet={memory !== null}
+          />
+
+          <EditControls
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
           />
 
           <Keypad
