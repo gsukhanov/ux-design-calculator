@@ -88,6 +88,9 @@ export default function Keypad({
           <Key variant="light" color="teal" onClick={() => onKey('^2')} label="square">
             x²
           </Key>
+          <Key variant="light" color="teal" onClick={() => onKey('abs')} label="absolute value">
+            |x|
+          </Key>
           <Key variant="light" color="teal" onClick={() => onKey('(')} label="open bracket">
             (
           </Key>

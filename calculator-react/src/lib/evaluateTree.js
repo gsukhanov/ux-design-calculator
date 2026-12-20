@@ -106,6 +106,8 @@ function evaluateNode(node) {
       if (!Number.isFinite(value)) throw new CalcError('Result is not finite')
       return value
     }
+    case 'absolute':
+      return Math.abs(evaluateRow(node.content))
     case 'group':
       return evaluateRow(node.content)
     default:

@@ -199,6 +199,9 @@ export default function App() {
         case 'nthRoot':
           apply((tree, cursor) => ops.insertNthRoot(tree, cursor))
           break
+        case 'abs':
+          apply((tree, cursor) => ops.insertAbsolute(tree, cursor))
+          break
         case '(':
           apply((tree, cursor) => ops.insertGroup(tree, cursor))
           break

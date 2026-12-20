@@ -39,6 +39,7 @@ export const nthRootNode = (index = [], radicand = []) => ({
   index,
   radicand,
 })
+export const absoluteNode = (content = []) => ({ id: nextId(), type: 'absolute', content })
 export const groupNode = (content = []) => ({ id: nextId(), type: 'group', content })
 
 // Which child rows a structure has, in visual order.
@@ -47,6 +48,7 @@ export const FIELDS = {
   power: ['base', 'exponent'],
   root: ['radicand'],
   nthRoot: ['index', 'radicand'],
+  absolute: ['content'],
   group: ['content'],
 }
 
@@ -256,6 +258,15 @@ export function insertNthRoot(tree, cursor) {
 
 export function insertGroup(tree, cursor) {
   const node = groupNode([])
+  return {
+    tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), node, ...r.slice(cursor.index)]),
+    cursor: { path: [...cursor.path, { field: 'content', index: cursor.index }], index: 0 },
+  }
+}
+
+// Absolute value is a one-row structure, like a group with different delimiters.
+export function insertAbsolute(tree, cursor) {
+  const node = absoluteNode([])
   return {
     tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), node, ...r.slice(cursor.index)]),
     cursor: { path: [...cursor.path, { field: 'content', index: cursor.index }], index: 0 },
