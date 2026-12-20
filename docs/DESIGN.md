@@ -20,14 +20,16 @@ type into. There is no navigation, no accounts and no settings surface.
 **Personality.** Quiet instrument, not dashboard. The visual weight sits in the typed
 mathematics and the keys, not in the chrome. Surfaces are flat and light; depth appears
 only at the card boundary. Colour is functional: every hue encodes a key family, so the
-keypad can be scanned without reading labels.
+keypad can be scanned without reading labels. Editing is forgiving: the last expression
+edits can be undone, a saved expression can be restored for further editing, a result
+can be copied, and history can be cleared.
 
 **Two visual languages, on purpose.**
 
 - **Mathematics** is typeset by KaTeX — serif math face, black ink, real fraction bars,
   raised exponents, sized radicals. It is the content.
-- **Chrome** is Mantine with a system sans stack — title, hints, keys, history. It is
-  the instrument around the content.
+- **Chrome** is Mantine with a system sans stack — title, hints, keys, editing actions,
+  history. It is the instrument around the content.
 
 Never let the two swap roles: the expression is not styled like a key, and keys are not
 set in a math face.
@@ -38,18 +40,19 @@ set in a math face.
 
 | State | What is on screen |
 |---|---|
-| Empty | Centred white card on a light grey page. Title and hint. The display is blank except for a blinking blue caret at the right edge and a faint `M` bottom-left. Mode switch on **Basic**. Memory row, keypad, `History 0`. |
+| Empty | Centred white card on a light grey page. Title and hint. The display is blank except for a blinking blue caret at the right edge and a faint `M` bottom-left. Undo and Redo sit below it, both disabled. Mode switch on **Basic**. Memory row, keypad, `History 0` with no Clear action. |
 | Typing a number | Digits collect to the left of the caret; the caret is a thin 2px blue line. |
 | Empty slot, not focused | A quiet outlined box the width of one digit (e.g. a denominator you have stepped out of). |
 | Empty slot, focused | Only a caret — never a filled or outlined box. |
 | Fraction | Numerator above a rule, denominator below; caret sits inside the focused half. |
 | Power | Base at normal height with a smaller exponent raised to the upper right. |
 | Root / brackets | Radical bar over the radicand; brackets that grow with their content. |
-| Evaluated | The expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. |
-| History open | Rows read expression on the left (grey, plain text) and answer on the right (near-black, semibold), newest first, five maximum, scrolling inside 170px. |
+| Evaluated | The expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. A small Copy action sits to the right of the answer and briefly becomes `Copied`; a rejected clipboard shows red `Copy failed`. |
+| History open | The header shows the count, the disclosure caret and a red `Clear` action when entries exist. A hint explains that expressions edit and results insert. Rows read expression on the left (grey, plain text) and answer on the right (near-black, semibold), as two separate targets; newest first, five maximum, scrolling inside 170px. A legacy entry without a tree keeps only the result target. |
+| History cleared | The count is 0, the Clear action disappears and the open panel reads `Nothing yet.` |
 
-**Order of elements is fixed:** title → hint → display → mode switch → memory row →
-scientific row (collapsible) → keypad → history.
+**Order of elements is fixed:** title → hint → display → edit controls (Undo / Redo) →
+mode switch → memory row → scientific row (collapsible) → keypad → history.
 
 ## Colors
 
@@ -78,7 +81,9 @@ colors:
   text-primary: "#000000"
   text-muted: "#868E96"
   text-muted-strong: "#495057"
+  text-action: "#212529"
   text-idle: "#CED4DA"
+  action-disabled: "#ADB5BD"
   focus-ring: "#228BE6"
 ```
 
@@ -87,14 +92,18 @@ colors:
   things: the `=` key, the selected mode segment, and the **caret**. Nothing else.
 - **Scientific / teal (`#087F5B`)** — scientific keys only (`√`, `x²`, `(`, `)`). Teal
   keeps the scientific row from reading as "more operators".
-- **Danger / red (`#C92A2A`)** — destructive only. Today that is `C`.
+- **Danger / red (`#C92A2A`)** — destructive and clipboard-failure only. Today that is
+  the `C` key, the History `Clear` action and the `Copy failed` state.
 - **Neutrals** — `#F8F9FA` page, `#FFFFFF` card and default keys, `#F1F3F5` quiet fills
-  (memory keys, switch track, count badge), `#CED4DA` every 1px border and the outline
-  of an unfocused empty slot.
+  (memory keys, switch track, count badge), `#E9ECEF` the hover and disabled fills of
+  secondary actions, `#CED4DA` every 1px border and the outline of an unfocused empty
+  slot.
 - **Mathematics ink** is `#000000` (`text-primary`). Math is never tinted: structure
   and readability come from layout, not colour.
 - **Text** — near-black for anything you must read; `#868E96` for secondary information;
-  `#495057` where secondary text must stay legible (switch label).
+  `#495057` where secondary text must stay legible (switch label); `#212529` for the
+  labels of quiet secondary actions such as Undo, Copy and Redo. `#ADB5BD` is reserved
+  for the disabled state of those actions.
 
 **Measured contrast (approximately, on their actual backgrounds):**
 
@@ -188,6 +197,12 @@ typography:
     fontWeight: 600
     lineHeight: 1.3
     letterSpacing: 0em
+  action-label:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: 0em
   memory-flag:
     fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
     fontSize: 12px
@@ -208,7 +223,11 @@ typography:
 - **Chrome text** keeps the system sans stack; weight 400/500 for structure, 600/700
   for emphasis. Digits on keys are 600, operators 500 — that contrast is what makes
   the grid scannable.
-- **12px is the floor** for chrome and is reserved for metadata.
+- **Secondary actions** (`Undo`, `Redo`, `Copy`, `Clear`) use the 12px `action-label`
+  level at weight 500. They are text actions, not keys, so they never use the 18px key
+  label.
+- **12px is the floor** for chrome; it is used for metadata and secondary action
+  labels, never for keys or primary actions.
 
 ## Layout
 
@@ -231,14 +250,22 @@ spacing:
 - **Display:** the expression area reserves `60px` minimum height so the card does not
   jump when a fraction or power grows; the expression is right-aligned and wraps onto
   multiple lines when it is a tall structure. The answer line is `22px` tall and
-  reserves its space even when empty.
+  reserves its space even when empty; the Copy action sits on that line and is also
+  `22px` tall, so it never makes the display taller.
+- **Edit controls:** a right-aligned strip of two text actions (`Undo`, `Redo`)
+  immediately under the display, `30px` tall, with no panel or border. It is a separate
+  row, not part of the keypad. An action is disabled until its stack has something to
+  do.
 - **Keypad:** 4-column grid, `10px` gap, keys `48px` tall, `8px` radius. `0` spans two
   columns; `=` spans the last column across the `1 2 3` row and the `0 .` row.
 - **Memory row:** three equal keys, `32px` tall — deliberately shorter, so it reads as
   a secondary strip.
 - **Mode switch:** full width, `4px` inner padding, `14px` label.
-- **History:** header padded `10px`/`12px`; rows `6px`/`10px`; list scrolls inside a
-  `170px` cap. History lives inside the card, never as an overlay.
+- **History:** header padded `10px`/`12px` with the toggle taking the available width
+  and a compact `Clear` action at the right when entries exist; one hint line sits
+  above the rows; rows are `6px`/`10px` and contain two inline targets; the list
+  scrolls inside a `170px` cap. History lives inside the card, never as an overlay.
+  `Clear` is `22px` tall so it fits the header rhythm without making it taller.
 - **No responsive variants exist.** Below 420px the card fills the width; touch spacing,
   a number-only keypad and a stacked history are not defined.
 
@@ -324,6 +351,29 @@ components:
   result-value:
     textColor: "{colors.text-muted}"
     typography: "{typography.result-math}"
+  edit-action:
+    backgroundColor: transparent
+    textColor: "{colors.text-action}"
+    typography: "{typography.action-label}"
+    rounded: "{rounded.md}"
+    height: 30px
+    paddingX: 14px
+  edit-action-hover:
+    backgroundColor: "{colors.surface-soft-hover}"
+  edit-action-disabled:
+    backgroundColor: "{colors.surface-soft-hover}"
+    textColor: "{colors.action-disabled}"
+  result-action:
+    backgroundColor: transparent
+    textColor: "{colors.text-action}"
+    typography: "{typography.action-label}"
+    rounded: "{rounded.md}"
+    height: 22px
+    paddingX: 7px
+  result-action-hover:
+    backgroundColor: "{colors.surface-soft-hover}"
+  result-action-error:
+    textColor: "{colors.danger}"
   memory-flag:
     textColor: "{colors.text-idle}"
     typography: "{typography.memory-flag}"
@@ -418,6 +468,18 @@ components:
     typography: "{typography.key-label-small}"
     rounded: "{rounded.full}"
     height: 16px
+  history-clear:
+    backgroundColor: transparent
+    textColor: "{colors.danger}"
+    typography: "{typography.action-label}"
+    rounded: "{rounded.md}"
+    height: 22px
+    paddingX: 7px
+  history-clear-hover:
+    backgroundColor: "{colors.danger-soft-hover}"
+  history-hint:
+    textColor: "{colors.text-muted}"
+    typography: "{typography.history-expression}"
   focus-ring:
     outlineColor: "{colors.focus-ring}"
     outlineWidth: 2px
@@ -433,6 +495,24 @@ components:
 | Scientific | pale teal | deep teal | `√` `x²` `(` `)` |
 | Danger | pale red | deep red | `C` |
 | Primary | solid blue | white | `=` |
+
+**Secondary actions are not keys.** Undo, Redo, Copy and Clear are text actions, not
+another key family: no fill at rest, no border, a 12px label, no key height. Undo and
+Redo form a 30px strip; Copy and Clear are 22px so they sit on the answer line and in the
+History header without changing those rows' heights. Enabled labels use `text-action`;
+disabled Undo/Redo stay visible with the disabled fill and `action-disabled` ink.
+Primary blue is never used for them.
+
+**History has two actions per row.** The expression on the left restores the saved
+tree; the result on the right inserts the answer. Both are plain text targets that
+underline on hover, with their own accessible name; there is no icon button or split
+menu. Entries without a tree keep only the result target. `Clear` belongs to the panel
+header, appears only while there is something to clear, and disappears with the entries.
+
+**Copy changes its label, not the layout.** The action starts as `Copy`, becomes
+`Copied` for 1.5 seconds, or uses the danger role for `Copy failed`. A new result
+remounts the action. `Clear` likewise uses the danger role because it deletes data;
+history holds at most five entries and asks for no confirmation.
 
 **Expression states, and the one rule that matters:** the slot the cursor is in renders
 as `caret` — the same element as the caret between typed digits. An empty but unfocused
@@ -460,8 +540,17 @@ a caret. That rule exists because the two states drifted apart once already.
 - Do typeset results outside `1e-6 … 1e9` as `m × 10ⁿ`; don't print the language's
   `1.245e-12`.
 - Do keep exactly one filled primary button per screen — today that is `=`.
+- Do keep secondary actions (Undo/Redo, Copy, Clear) as quiet text actions, outside the
+  keypad and without the primary blue fill. Disabled Undo/Redo stay visible so the
+  affordance is discoverable.
+- Do keep Copy attached to the answer line and change its label in place for success or
+  failure; don't move feedback to a toast.
+- Do keep history expression and result as two separate, labelled targets; only fall
+  back to the result target when an entry has no stored tree.
+- Don't show Clear with zero history entries, and don't ask for confirmation to clear a
+  five-entry list.
 - Don't give a new key family a fourth colour: blue = compute, teal = scientific,
-  red = destructive, grey = chrome.
+  red = destructive or error, grey = chrome.
 - Do keep keypad keys `48px` tall in four columns; muscle memory lives in the layout.
 - Don't add shadows to keys, panels or mathematics. One elevation level only.
 - Do use `text-muted-strong` (`#495057`) for text at 12–15px; `text-muted` (`#868E96`)

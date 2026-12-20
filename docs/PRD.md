@@ -43,6 +43,22 @@ clicking remain equally available at every level of nesting.
 The same expression typed linearly would have been `(3/4)+2^5`; the structured version
 needs no brackets and matches how the expression is written by hand.
 
+**Correcting an edit (added 2026-12-20)**: The user deletes part of a structure by
+mistake. Undo (`Ctrl/Cmd+Z` or the Undo action) restores the previous tree and cursor;
+Redo (`Ctrl/Cmd+Shift+Z`, `Ctrl+Y` or the Redo action) reapplies it. Cursor movements do
+not become undo steps. Clearing the whole expression is undoable too.
+
+**Reworking a saved calculation (added 2026-12-20)**: The user previously evaluated
+`3/4 + 2^5` and opens it in History. Clicking the expression text restores the original
+stacked fraction and raised exponent to the editor, with the cursor at the end, ready to
+edit. Clicking the result `32.75` instead inserts that value into the current
+expression. Entries saved by older versions without a stored tree keep the insert-answer
+action only.
+
+**Sharing a result (added 2026-12-20)**: With `= 32.75` showing, the user presses Copy on
+the answer line. The plain number is placed on the clipboard and the action confirms
+with `Copied`. A denied clipboard shows `Copy failed` instead.
+
 ## Screens and Navigation
 
 ### Option A: Single Page Application (Recommended for 1-2 hour prototype)
@@ -51,13 +67,17 @@ needs no brackets and matches how the expression is written by hand.
 - **Elements**: 
   - Editable expression field (the expression is built in place, not typed as a plain
     string: fractions stack, exponents rise, brackets size themselves)
+  - Result line below the expression, with a Copy action when a result is present
+  - Undo / Redo actions under the display (also `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`,
+    `Ctrl+Y`)
   - Number buttons (0-9)
   - Operation buttons (+, -, *, /) — `/` builds a fraction and `^` builds an exponent
   - Scientific functions toggle (√, x², brackets)
   - Memory buttons (M+, MR, MC)
   - Clear (C) and Delete (DEL) buttons
   - Equals (=) button
-  - History panel (collapsible)
+  - History panel (collapsible) with restore-expression, insert-answer and Clear
+    actions
 
 ### Option B: Two-Page Application
 - **Home Screen**: Basic calculator mode
@@ -74,6 +94,7 @@ needs no brackets and matches how the expression is written by hand.
 
 > **Amended 2026-11-15.** Items 3-6 changed from "build a text string" to
 > "build a structured expression tree". Everything else in this list still holds.
+> **Amended 2026-12-20.** Items 12-15 add the core editing actions merged in PRs #1-#4.
 
 ### Core Features (MVP)
 1. **Basic arithmetic**: +, -, *, / with correct precedence, now determined by the
@@ -94,17 +115,32 @@ needs no brackets and matches how the expression is written by hand.
 9. **Memory storage**: M+ stores current value, MR recalls it
 10. **History**: Simple list of last 5 calculations
 11. **Basic error handling**: Division by zero and empty slots display an error message
+12. **Undo / Redo (added 2026-12-20)**: Undo reverts the last change to the expression
+    tree, including clearing it; Redo reapplies an undone change. The history is bounded
+    to 100 steps, cursor-only moves are ignored, and a new edit after undo discards the
+    redo stack.
+13. **Restore from history (added 2026-12-20)**: each entry stores the structured tree.
+    Clicking the expression text restores that tree, including fractions, powers, roots
+    and brackets, with the cursor at the end; clicking the result still inserts the
+    numeric answer.
+14. **Clear history (added 2026-12-20)**: the History header offers Clear while entries
+    exist. Clearing removes all saved entries and empties `localStorage`.
+15. **Copy result (added 2026-12-20)**: the result line offers Copy. It writes the plain
+    numeric result as text, shows Copied for 1.5 seconds, and shows Copy failed if the
+    browser refuses the clipboard.
 
 ### Interface Elements
 - Editable expression field (fraction rule, raised exponents, sized brackets)
-- Result line below the expression
+- Result line below the expression, with a Copy action when an answer is showing
+- Undo / Redo action row under the display (buttons and keyboard shortcuts)
 - Numeric keypad (0-9)
 - Operation keypad (+, -, *, /), where `/` and `^` build structures
 - Scientific functions panel (toggleable)
 - Memory functions (M+, MR, MC)
 - Clear and delete buttons
 - Equals button
-- History panel (collapsible)
+- History panel (collapsible) with separate expression and result targets, a hint, and
+  a Clear action in its header
 
 ## Out of Scope - First Version
 
@@ -135,103 +171,123 @@ needs no brackets and matches how the expression is written by hand.
 ## Data Storage
 
 ### Local Storage Strategy
-- **Current expression**: React state (in-memory), held as an expression **tree**, not
-  a string (see the amended model below)
-- **Calculation history**: localStorage (persists across sessions, last 5 entries)
+- **Current expression**: React state (in-memory), held as an expression **tree** plus
+  a cursor. The undo/redo stack is also in memory (up to 100 changes) and is lost on
+  reload.
+- **Calculation history**: localStorage (persists across sessions, last 5 entries). Each
+  entry keeps the plain text, the numeric result and the structured **tree**; the tree
+  is what makes restoring an expression possible.
 - **Memory value**: React state (in-memory, lost on page refresh)
 - **Scientific mode toggle**: localStorage (remembers user preference)
+- **Clipboard**: used only for Copy result; the copied value is not stored by the app.
 
-### Expression Model (amended 2026-11-15)
+### Expression Model (amended 2026-12-20)
 
-The expression is a recursive tree. A node is one of:
+The expression is a tree of **rows**. A row is an array of nodes; structures own their
+child rows, and an empty row is an empty slot. A node is one of:
 
 | Node | Holds | Renders as |
 |---|---|---|
-| `number` | digits and one optional decimal point | plain text |
-| `binary` | operator (`+ - * / ^`) plus `left` and `right` nodes | operator between children |
-| `fraction` | `numerator` node, `denominator` node | stacked, rule between |
-| `power` | `base` node, `exponent` node | exponent raised and smaller |
-| `root` | `radicand` node | radical sign over the radicand |
-| `group` | one child node | auto-sized brackets |
+| `number` | `value` | plain text; `value` may be empty while editing |
+| `op` | `op` (`+`, `-`, `*`) | an infix token inside its row |
+| `fraction` | `numerator` row, `denominator` row | stacked, rule between |
+| `power` | `base` row, `exponent` row | exponent raised and smaller |
+| `root` | `radicand` row | radical sign over the radicand |
+| `group` | `content` row | auto-sized brackets |
 
-Empty slots are explicit (`null` children) so the cursor can sit inside an unfinished
-fraction or exponent. That is what makes "press `/`, cursor lands in the denominator"
-possible.
+Every node also carries an internal `id` that is serialized with the stored tree.
+
+The cursor is `{ path, index }`: `path` is a list of `{ field, index }` steps into
+child rows, and `index` is the insertion point in the current row. Empty rows (for
+example, a freshly created denominator) are what make "press `/`, cursor lands in the
+denominator" possible. Rows are flat, so operator precedence is decided by the
+evaluator rather than by parser token order.
 
 ### Data Structure (localStorage)
 
-The tree is stored alongside a plain-text rendering, because history rows only need to
-display and reuse the answer, while the text keeps the stored data readable:
+The history collection lives under `calculator.history` as
+`{"history": [ ... ]}`. The entry shape after v0.12 is:
 
 ```json
 {
   "history": [
     {
       "id": "1731700000000-a1b2c",
-      "expression": {
-        "type": "binary",
-        "op": "+",
-        "left": { "type": "fraction", "numerator": { "type": "number", "value": 3 }, "denominator": { "type": "number", "value": 4 } },
-        "right": { "type": "power", "base": { "type": "number", "value": 2 }, "exponent": { "type": "number", "value": 5 } }
-      },
-      "text": "(3/4)+2^5",
+      "text": "(3/4)+2^(5)",
       "result": 32.75,
-      "timestamp": "2026-11-15T22:45:00"
-    },
-    { "id": "1731699000000-c3d4e", "expression": { "type": "binary", "op": "-", "left": { "type": "number", "value": 9 }, "right": { "type": "number", "value": 18 } }, "text": "9-18", "result": -9, "timestamp": "2026-11-15T22:31:00" }
+      "tree": [
+        {
+          "id": "n2",
+          "type": "fraction",
+          "numerator": [{ "id": "n1", "type": "number", "value": "3" }],
+          "denominator": [{ "id": "n3", "type": "number", "value": "4" }]
+        },
+        { "id": "n4", "type": "op", "op": "+" },
+        {
+          "id": "n6",
+          "type": "power",
+          "base": [{ "id": "n5", "type": "number", "value": "2" }],
+          "exponent": [{ "id": "n7", "type": "number", "value": "5" }]
+        }
+      ],
+      "timestamp": "2026-12-20T13:40:00"
+    }
   ]
 }
 ```
 
-The `text` field is generated from the tree (with brackets inserted where the tree
-requires them) and is never the source of truth.
+- `tree` is the source of truth for restoring an expression; `text` is generated from
+  it for display and is never editable source data.
+- `result` is the formatted numeric answer inserted by the result target.
+- Entries saved before v0.12 may lack `tree` (and may use the older `expression` text
+  field). They still display and insert their result, but they have no edit action.
+- Evaluating the same expression and result twice refreshes the newest entry's `tree`
+  instead of adding a duplicate, which also upgrades a legacy entry once it is evaluated
+  again.
 
 ## Technical Solutions
 
 ### Frontend
-- **Framework**: React 18+ with Vite
+- **Framework**: React 19 with Vite
 - **Styling**: Mantine 9 (`@mantine/core` + `@mantine/hooks`) - component library
   adopted in v0.4, see the implementation log. The original plan was CSS modules or
   styled-components; that changed by agreement on 2026-11-15.
-- **State Management**: React useState/useContext for simple state
+- **State Management**: React `useState` for local UI state, plus a `useReducer`-backed
+  custom hook for the undo/redo stack; no external state library
 - **Routing**: Not needed for single-page app
 - **Storage**: browser localStorage API for history persistence
 
 ### Component Structure
 
-> **Amended 2026-11-15.** The display is no longer a text box: it becomes an editable
-> expression surface. The modules below are the planned shape; the current
-> implementation still holds a string (see the requirements-change log).
+> **Actual layout (v0.14).** The display is an editable expression surface rendered by
+> KaTeX; per-node React components were not needed. The click targets used to move the
+> cursor are generated by `lib/latex.js`.
 
 ```
-Calculator/
-  App.jsx                  root: holds the expression tree, result, memory, history
+calculator-react/src/
+  App.jsx                  expression state, keyboard, memory, history, undo wiring
+  main.jsx                 React entry and Mantine theme
   components/
-    Display.jsx           result line + memory flag (unchanged)
-    ExpressionEditor.jsx  the editable field: focus, cursor, key handling
-    nodes/
-      NumberNode.jsx      digits
-      BinaryNode.jsx      operator between two children
-      FractionNode.jsx    stacked numerator / denominator with a rule
-      PowerNode.jsx       base with a raised, smaller exponent
-      RootNode.jsx        radical with radicand below and a bar above
-      GroupNode.jsx       auto-sized brackets around one child
-      Slot.jsx            empty placeholder the cursor can sit in
-    Keypad.jsx            keys now emit structural commands, not text tokens
-    HistoryPanel.jsx      unchanged except for the stored shape
+    Display.jsx            result line, memory flag, Copy action
+    EditControls.jsx       Undo / Redo actions under the display
+    ExpressionEditor.jsx   KaTeX surface, click-to-cursor, shrink-to-fit
+    Keypad.jsx             digits, operators, memory keys, mode switch
+    HistoryPanel.jsx       header, Clear, hint, expression/result targets
   lib/
-    tree.js               constructors, insertion, deletion, cursor paths
-    evaluateTree.js       numeric evaluation of a tree (replaces the string parser)
-    format.js             tree -> plain text for history rows and copy/paste
+    tree.js                nodes, cursor, insertion, deletion, navigation
+    latex.js               tree -> KaTeX with slot and caret markers
+    evaluateTree.js        numeric evaluation of a tree
+    format.js              tree -> plain text; result -> typeset LaTeX
+    useUndoableEditor.js   undo/redo reducer and React hook
 ```
 
 ### Key Implementation Decisions
 1. **The tree is the source of truth.** Evaluation walks the tree; precedence is a
-   consequence of structure, so the shunting-yard parser is no longer on the input path
-   (it may be kept only if tree-to-RPN conversion proves simpler for `evaluateRpn`).
-2. **Cursor = path, not caret offset.** The insertion point is an array of child
-   indices from the root (e.g. `["left", "denominator"]`), plus a flag for
-   "before/after node". This is what makes nested fractions and exponents navigable.
+   consequence of structure.
+2. **Cursor = path, not caret offset.** The insertion point is `{ path, index }`, where
+   `path` is a list of `{ field, index }` steps into child rows and `index` is the
+   insertion point in the current row. This is what makes nested fractions and exponents
+   navigable.
 3. **`/` and `^` build structures, they do not insert characters.** Pressing `/` with
    a number under the cursor wraps that number as the numerator and puts the cursor in
    an empty denominator, matching Desmos. Pressing `^` creates an empty exponent slot
@@ -246,9 +302,25 @@ Calculator/
 7. **Error states**: Division by zero, incomplete slots, or a root of a negative
    number show `Error`, cleared by `C`.
 8. **Memory**: Single stored value, MR recalls it.
-9. **History**: local storage, limited to 5 entries, storing tree plus text.
+9. **History**: local storage, limited to 5 entries. Each entry stores the tree, its
+   plain-text rendering and the result. The expression target restores the tree; the
+   result target inserts the answer. Entries without a tree remain answer-only.
 10. **Precision**: results are formatted to 12 significant digits to avoid floating
     point noise (`0.1 + 0.2` shows `0.3`).
+11. **Undo/redo captures the editor, not the keypad.** `useUndoableEditor` keeps
+    snapshots of `{ tree, cursor }`. Only changes to the tree create steps; cursor
+    moves do not. `Clear` is an undoable edit, a new edit discards redo, and the stack
+    is capped at 100 snapshots. The keyboard listener handles `Ctrl/Cmd+Z`,
+    `Ctrl/Cmd+Shift+Z` and `Ctrl+Y`; the main key handler continues to ignore modified
+    keys.
+12. **History rows have two targets.** The expression and the result are separate
+    buttons inside one row, each with its own accessible label. Restoring replaces the
+    current expression and puts the cursor at the root's end. Older entries without a
+    tree keep only the result target.
+13. **Copy is a transient action.** `Display` uses Mantine's clipboard hook to write
+    `String(result)` to the system clipboard. The label confirms `Copied` for 1.5
+    seconds or reports `Copy failed`; a new answer remounts the action so old feedback
+    cannot leak. Nothing is persisted.
 
 ## Testing Strategies
 
@@ -292,6 +364,27 @@ Calculator/
 - Test memory is lost on refresh (expected behavior)
 - Confirm a stored history entry survives a reload and still shows its expression text
   and answer
+- Reopen a stored entry after reload and confirm its tree can still be restored, not
+  only its answer inserted
+
+### 5. Core Editing and Result Actions (added 2026-12-20)
+- **Undo/redo**: type `3+4`, undo with the button and with `Ctrl/Cmd+Z`, then redo with
+  the button and the keyboard; confirm the expression and cursor return to the expected
+  states and the result line clears
+- **Cursor moves are not undo steps**: move the cursor, then undo; the last tree edit is
+  reverted in one step
+- **Clear is undoable**: press `Esc`/`C` and undo; the previous expression returns
+- **Redo invalidation**: undo once, make a new edit, confirm the redo action is disabled
+- **Restore vs insert**: with `(3/4)+2^5` in History, click the expression and confirm
+  the stacked fraction and exponent return; click the answer and confirm `32.75` is
+  inserted instead
+- **Legacy history**: seed an entry with `text` and `result` but no `tree`; confirm the
+  result can be inserted and no expression edit action appears
+- **Clear history**: confirm all entries disappear, the panel shows `Nothing yet.`, and
+  `calculator.history` in localStorage contains an empty list after reload
+- **Copy result**: evaluate an expression, click Copy, and confirm the clipboard receives
+  the plain numeric text; confirm the label becomes `Copied` and a new result shows
+  `Copy` again; simulate a rejected clipboard and confirm `Copy failed`
 
 ## Success Metrics
 
@@ -302,6 +395,12 @@ Calculator/
 - Both keyboard and mouse input methods work at every nesting level
 - Basic error handling (division by zero, empty slot) works
 - History persists across page refresh (up to 5 entries)
+- **Undo/Redo restores or reapplies an expression edit in one step, and cursor moves do
+  not consume undo steps**
+- **A history expression can be restored with its structure intact; its result can be
+  inserted; legacy entries remain usable as answers**
+- **History can be cleared, and the cleared state persists after reload**
+- **A result can be copied to the clipboard with visible success or failure feedback**
 - Memory functions work as expected
 - Application loads and runs without crashes
 
@@ -309,11 +408,11 @@ Calculator/
 
 # Implementation Log
 
-> **Read this first.** Everything in this log (v0.1 – v0.6.1) describes the **linear
-> text** implementation: a single expression string with a parser. The requirements
-> change of 2026-11-15 replaces that input model with a structured tree (fractions and
-> powers as real two-dimensional objects). That work has **not been started**; the code
-> in the repository is still the string version described below.
+> **Read this first.** Entries v0.1 – v0.6.1 describe the **linear text**
+> implementation: a single expression string with a parser. The requirements change of
+> 2026-11-15 replaced that input model with a structured tree (fractions and powers as
+> real two-dimensional objects); v0.7 – v0.14 describe that implementation. The PRD
+> sections above describe the current version, v0.14.
 
 ## v0.1 — first working version (2026-11-15)
 
@@ -811,6 +910,9 @@ span with a blinking border, and empty slots show a dashed box.
    _Superseded by v0.8: up/down navigation is now implemented._
 3. **History stores text and answer, not the tree.** Clicking a row inserts the numeric
    answer (the earlier behaviour), so a previous fraction is not restored as a structure.
+
+   _Superseded by v0.12: history now stores the tree and its expression target restores
+   it; the result target keeps the insert-answer behaviour._
 4. **Clicking is node-level, not character-level.** A click lands before or after a
    node depending on which half was clicked.
 5. **No linear-paste escape hatch.** Pasting `(3/4)+2^5` is not parsed into a tree.
@@ -1001,3 +1103,158 @@ Strict validation of `DESIGN.md` with a real YAML parser: 5 blocks, 5 token grou
 13 typography levels, 32 components, **79 references all resolving**, sections in the
 specified order, no duplicate headings or top-level keys, and every Dimension-typed
 value passing. `vite build` succeeds and the aligned CSS is served.
+
+---
+
+## v0.11 — undo and redo (2026-12-20)
+
+Merged in PR #1 (`feature/undo-redo`).
+
+### What changed
+
+- `lib/useUndoableEditor.js` adds an undo/redo reducer and React hook. A step is a
+  snapshot of `{ tree, cursor }`; the stacks are capped at 100 steps. Cursor-only moves
+  do not create steps, clearing an already empty expression is ignored, and a new edit
+  after undo discards the redo stack.
+- `components/EditControls.jsx` adds the Undo and Redo actions under the display. Each
+  is disabled while its stack is empty.
+- `App.jsx` now keeps the editor in the hook. Undo and redo clear a stale result/error,
+  and a separate key listener handles `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z` and `Ctrl+Y`.
+- Clear (`C`/`Esc`) is an undoable expression edit.
+
+### Verification
+
+- `npm run build` succeeds.
+- 15 Node assertions cover edits, cursor-only moves, redo invalidation, clearing, the
+  100-step bound and undo/redo round trips.
+- Headless Chrome pass confirmed the buttons, keyboard shortcuts, disabling states and
+  clearing of the stale result.
+
+---
+
+## v0.12 — restore expressions from history (2026-12-20)
+
+Merged in PR #2 (`feature/restore-history-expression`).
+
+### What changed
+
+- Each newly evaluated history entry now stores the expression `tree` alongside
+  `text`, `result` and `timestamp`. Restoring reuses the saved tree rather than parsing
+  the display string, so fractions, powers, roots and brackets survive.
+- A history row is no longer one button. The expression text is a button that restores
+  the tree and places the cursor at the end of the root row; the result is a separate
+  button that inserts the numeric value, as before.
+- Entries saved before this version (no `tree`) render the expression as plain text and
+  keep only the insert-result target. When the same expression and result are evaluated
+  again, the newest entry's `tree` is refreshed, which upgrades a legacy entry.
+- A hint under the History header explains the two targets; for legacy-only history it
+  only promises inserting a result. Both targets have explicit accessible labels, and
+  hovering underlines the target text.
+- Restoring closes the History panel and clears the old result. Restoring or inserting
+  is an edit, so it is undoable when the undo branch is present.
+
+### Verification
+
+- `npm run build` succeeds.
+- A JSON round trip of `(3/4)+2^(5)` through history storage preserved the fraction and
+  power, evaluated to 32.75 and still rendered a caret at the root end.
+- Headless Chrome pass restored the expression, inserted the answer and handled a
+  legacy entry without a tree.
+
+---
+
+## v0.13 — clear history (2026-12-20)
+
+Merged in PR #3 (`feature/clear-history`).
+
+### What changed
+
+- The History header shows a small `Clear` action while at least one entry exists.
+  Clicking it sets the history state to an empty list; the existing persistence effect
+  writes `{"history":[]}` to `localStorage`.
+- The empty state (`Nothing yet.`) appears, the count badge returns to 0 and the Clear
+  action disappears.
+- Clear is intentionally outside the expression undo stack and has no confirmation;
+  the list holds at most five entries.
+
+### Verification
+
+- `npm run build` succeeds.
+- Headless Chrome pass confirmed the Clear action, the empty state and the cleared
+  `calculator.history` value.
+
+---
+
+## v0.14 — copy result (2026-12-20)
+
+Merged in PR #4 (`feature/copy-result`).
+
+### What changed
+
+- `Display.jsx` adds a small Copy action beside the typeset answer. It writes
+  `String(result)` — the plain numeric value, not the LaTeX — through Mantine's
+  `useClipboard` hook.
+- The label becomes `Copied` for 1.5 seconds. If the clipboard API rejects, the label
+  becomes `Copy failed` and the action uses the danger colour; retrying is possible.
+- The action is keyed by the result so a previous confirmation cannot appear beside a
+  new answer. It is not rendered while the result line is empty or showing an error.
+- Copy requires a secure context and clipboard permission; failures are visible rather
+  than silent.
+
+### Verification
+
+- `npm run build` succeeds.
+- Headless Chrome pass with a clipboard stub captured `32.75`, confirmed the `Copied`
+  label and confirmed the action disappears when the result is cleared.
+
+### Combined check
+
+Before the PRs were opened, the four branches were merged locally in the order
+#1 → #2 → #3 → #4 with no conflicts. The combined branch built successfully and a
+headless Chrome scenario covered typing `(3/4)+2^5`, evaluating, copying, undo/redo by
+button and keyboard, restoring/inserting from history, clearing history and a legacy
+history entry.
+
+---
+
+## v0.14.1 — documentation synced for the core-editing set (2026-12-20)
+
+Documentation only; no application code changed.
+
+### PRD
+
+- Added the three new usage scenarios (undo/redo, restoring and inserting from history,
+  copying a result) and extended the screen inventory, core features, interface
+  elements and success metrics.
+- Corrected the current storage model: the expression is a tree of rows; a history
+  entry stores `tree`, `text`, `result` and `timestamp`, and legacy entries without a
+  tree are documented as answer-only.
+- Replaced the planned per-node component tree with the actual module layout, including
+  `EditControls.jsx` and `useUndoableEditor.js`.
+- Added persistence checks and a section of tests for undo/redo, history restore/clear,
+  legacy entries and copying.
+- Logged v0.11–v0.14 with the corresponding PRs and marked the old "history stores no
+  tree" simplification as superseded.
+- Corrected the "Read this first" note at the start of the log, which still claimed the
+  structured editor had not been started.
+
+### Design system
+
+- Added the empty/evaluated/history-cleared states and the new element order, with the
+  Undo/Redo strip between display and mode switch.
+- Added the `text-action` and `action-disabled` colour roles and the `action-label`
+  typography level (14 levels total).
+- Added component tokens for the edit, result and history actions plus the history
+  hint (41 components total).
+- Documented secondary actions as text actions rather than keys: no fill at rest, no
+  primary blue, 12px labels, 30px Undo/Redo and 22px Copy/Clear heights.
+- Updated the danger role to cover Clear history and Copy failed, and documented the
+  two history targets and the legacy fallback.
+
+### Verification
+
+- Strict YAML parsing: 5 token groups, 14 typography levels, 41 components, 24 colour
+  tokens, **96 references all resolving**, expected heading order, no duplicate
+  headings.
+- The PRD JSON example parses as valid JSON; all code fences are balanced.
+- `git diff` touches only `docs/PRD.md` and `docs/DESIGN.md`.
