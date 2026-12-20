@@ -1,10 +1,32 @@
 import React, { useMemo } from 'react'
 import katex from 'katex'
-import { Group, Paper, Stack, Text } from '@mantine/core'
+import { Button, Group, Paper, Stack, Text } from '@mantine/core'
+import { useClipboard } from '@mantine/hooks'
 import ExpressionEditor from './ExpressionEditor'
 import { toLatexResult } from '../lib/format.js'
 
 const KATEX_OPTIONS = { throwOnError: false, strict: 'ignore', output: 'html' }
+
+// A separate component per result: when the answer changes, React remounts it,
+// so a previous "Copied" confirmation cannot leak onto the next answer.
+function CopyResultButton({ value }) {
+  const { copy, copied, error } = useClipboard({ timeout: 1500 })
+  const label = error ? 'Copy failed' : copied ? 'Copied' : 'Copy'
+
+  return (
+    <Button
+      variant="subtle"
+      color={error ? 'red' : 'gray'}
+      size="compact-xs"
+      onClick={() => copy(value)}
+      title={error ? 'Copy failed, try again' : copied ? 'Result copied' : 'Copy result'}
+      aria-label={error ? 'Copy failed, try again' : copied ? 'Result copied' : 'Copy result'}
+      aria-live="polite"
+    >
+      {label}
+    </Button>
+  )
+}
 
 export default function Display({ tree, cursor, onPlaceCursor, label, result, error, memorySet }) {
   // The answer is typeset too, so scientific notation reads as a power of ten
@@ -33,11 +55,14 @@ export default function Display({ tree, cursor, onPlaceCursor, label, result, er
               Error
             </Text>
           ) : resultHtml ? (
-            <span
-              className="result-value"
-              /* KaTeX output for a short numeric string */
-              dangerouslySetInnerHTML={{ __html: resultHtml }}
-            />
+            <Group gap={4} wrap="nowrap" justify="flex-end">
+              <span
+                className="result-value"
+                /* KaTeX output for a short numeric string */
+                dangerouslySetInnerHTML={{ __html: resultHtml }}
+              />
+              <CopyResultButton key={result} value={String(result)} />
+            </Group>
           ) : null}
         </Group>
       </Stack>
