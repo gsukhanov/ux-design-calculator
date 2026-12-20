@@ -64,7 +64,9 @@ user inserts π or e, or builds the cube root of 8 by typing `3`, pressing `ⁿ�
 `8`. The key wraps the value on its left as the degree and leaves the cursor in the
 radicand; pressed on an empty expression, it focuses the empty degree first. Pressing
 `|x|` inserts a pair of absolute-value bars and focuses their content; the arrow keys
-leave the structure. A constant next to a value is multiplied implicitly (`2π`).
+leave the structure. A constant next to a value is multiplied implicitly (`2π`). The
+`xⁿ` key mirrors `^` by inserting an empty exponent for an arbitrary power, while `x²`
+remains the one-click square. Typing `E` inserts e from the keyboard.
 
 ## Screens and Navigation
 
@@ -79,7 +81,7 @@ leave the structure. A constant next to a value is multiplied implicitly (`2π`)
     `Ctrl+Y`)
   - Number buttons (0-9)
   - Operation buttons (+, -, *, /) — `/` builds a fraction and `^` builds an exponent
-  - Scientific functions toggle (π, e, √, ⁿ√, x², |x|, brackets)
+  - Scientific functions toggle (π, e, √, ⁿ√, x², xⁿ, |x|, brackets)
   - Memory buttons (M+, MR, MC)
   - Clear (C) and Delete (DEL) buttons
   - Equals (=) button
@@ -112,7 +114,8 @@ leave the structure. A constant next to a value is multiplied implicitly (`2π`)
    current entry into a stacked numerator/denominator pair with a fraction rule, and
    places the cursor in the denominator so the next digits go there
 4. **Structured power input**: pressing `^` creates an empty raised exponent slot and
-   focuses it; the existing `x²` key creates a power whose exponent is already `2`
+   focuses it; the `xⁿ` key does the same for mouse users, while `x²` creates a power
+   whose exponent is already `2`
 5. **Cursor navigation**: arrow keys (and clicking) move the insertion point between
    the base line, a numerator, a denominator, an exponent, a nth-root degree and a
    radicand, including nested ones
@@ -140,7 +143,8 @@ leave the structure. A constant next to a value is multiplied implicitly (`2π`)
     browser refuses the clipboard.
 16. **Constants (added 2026-12-20)**: π and e are atomic expression nodes, typeset as
     mathematics, evaluated as `Math.PI` and `Math.E`, and multiplied implicitly when
-    adjacent to another operand (`2π`).
+    adjacent to another operand (`2π`). Pressing `E` on the keyboard inserts e as well;
+    the shortcut accepts the Latin and Cyrillic letters and the physical E key.
 17. **nth root (added 2026-12-20)**: the `ⁿ√` structure has a degree slot and a radicand
     slot. A value to its left becomes the degree and typing continues in the radicand;
     on an empty expression the degree is focused first. Degrees must be positive
@@ -155,7 +159,8 @@ leave the structure. A constant next to a value is multiplied implicitly (`2π`)
 - Undo / Redo action row under the display (buttons and keyboard shortcuts)
 - Numeric keypad (0-9)
 - Operation keypad (+, -, *, /), where `/` and `^` build structures
-- Scientific functions panel (toggleable, two rows: `π e √ ⁿ√` / `x² |x| ( )`)
+- Scientific functions panel (toggleable, three rows of three: `π √ x²` / `e ⁿ√ xⁿ` /
+  `|x| ( )`)
 - Memory functions (M+, MR, MC)
 - Clear and delete buttons
 - Equals button
@@ -367,8 +372,13 @@ calculator-react/src/
     `content` row and renders through KaTeX as `\left|…\right|`; evaluation is
     `Math.abs`. Empty content is an incomplete expression.
 17. **Scientific keys stay in the existing panel.** In Scientific mode the keypad shows
-    two rows of four: `π e √ ⁿ√` and `x² |x| ( )`. They use the scientific key role and
-    accessible button names; no letter or punctuation shortcuts were added for them.
+    three rows of three: `π √ x²` / `e ⁿ√ xⁿ` / `|x| ( )`. The grid uses three columns
+    (the main keypad stays four) so nine full-size keys remain balanced; the keys keep
+    their 48px height and the scientific role. `xⁿ` invokes the same empty-power
+    operation as `^`, while `x²` keeps its pre-filled 2. The `E` key inserts e from the
+    keyboard; the handler accepts Latin and Cyrillic e and the physical E key so the
+    shortcut does not depend on the active layout. Other scientific keys remain
+    button/focus-operated.
 
 ## Testing Strategies
 
@@ -385,8 +395,8 @@ calculator-react/src/
   expression reads three quarters and evaluates to 0.75
 - **Fraction wrapping**: with the cursor after a multi-digit number (`12`), press `/`
   and confirm the whole number `12` becomes the numerator (not just the last digit)
-- **Power creation**: type `2`, press `^`, confirm a raised empty slot is focused;
-  type `5`; confirm the result is 32
+- **Power creation**: type `2`, press `^` (or click `xⁿ`), confirm a raised empty slot
+  is focused; type `5`; confirm the result is 32
 - **Nesting**: build `(1/2)^3` — a fraction inside a power — and confirm the cursor
   can move between base and exponent, and the result is 0.125
 - **Deep nesting**: build `1/(2/(3/4))` and confirm evaluation and cursor movement at
@@ -403,7 +413,7 @@ calculator-react/src/
 - Test number entry via keyboard number keys
 - Test number entry via mouse clicks
 - Test equals via Enter key and = button
-- Test all keyboard shortcuts work
+- Test all keyboard shortcuts work, including `E` inserting e
 - Test arrow-key movement across slots, and clicking a slot to move the cursor there
 
 ### 4. Persistence Testing
@@ -437,7 +447,10 @@ calculator-react/src/
 ### 6. Scientific Extensions (added 2026-12-20)
 - **Constants**: in Scientific mode insert `π` and `e`; confirm the values are
   approximately 3.14159 and 2.71828. Type `2` then `π` and confirm `2π` evaluates to
-  6.28318530718.
+  6.28318530718. Then clear, press `E` from the keyboard and confirm `e` is inserted;
+  check the shortcut with Latin and Cyrillic layouts and the physical E key.
+- **Arbitrary power key**: type `2`, click `xⁿ`, type `10` and confirm the result is
+  1024; confirm `x²` still inserts a square in one click.
 - **Constants inside structures**: build `|π-3|` and confirm it evaluates to
   0.14159265359; confirm π and e can be used as bases, degrees and radicands where the
   expression makes sense.
@@ -455,8 +468,9 @@ calculator-react/src/
 - **New-node persistence**: evaluate `|π-3|+√[3](8)` = 2.14159265359, confirm the history
   entry contains constant, nthRoot and absolute nodes, reload the page and restore it.
   Confirm undo/redo steps across typing in the radicand and clearing the expression.
-- **Scientific layout**: open Scientific mode and confirm two rows in the order
-  `π e √ ⁿ√` / `x² |x| ( )`; switch back to Basic and confirm the panel is hidden.
+- **Scientific layout**: open Scientific mode and confirm three rows in the order
+  `π √ x²` / `e ⁿ√ xⁿ` / `|x| ( )`; switch back to Basic and confirm the panel is
+  hidden.
 
 ## Success Metrics
 
@@ -474,7 +488,9 @@ calculator-react/src/
 - **History can be cleared, and the cleared state persists after reload**
 - **A result can be copied to the clipboard with visible success or failure feedback**
 - **π and e produce accurate constants, are typeset as mathematics and participate in
-  implicit multiplication**
+  implicit multiplication; E inserts e from the keyboard**
+- **An arbitrary power can be inserted from the xⁿ key as well as from ^; x² remains
+  available as a one-click square**
 - **An nth root can be built, navigated and edited; valid positive-integer degrees
   evaluate, odd negative radicands are supported and invalid degrees are rejected**
 - **Absolute-value bars wrap expressions, grow with their content and evaluate
@@ -491,8 +507,8 @@ calculator-react/src/
 > **Read this first.** Entries v0.1 – v0.6.1 describe the **linear text**
 > implementation: a single expression string with a parser. The requirements change of
 > 2026-11-15 replaced that input model with a structured tree (fractions and powers as
-> real two-dimensional objects); v0.7 – v0.15 describe that implementation. The PRD
-> sections above describe the current product, v0.15 (documentation sync v0.15.1).
+> real two-dimensional objects); v0.7 – v0.15.2 describe that implementation. The PRD
+> sections above describe the current product, v0.15.2.
 
 ## v0.1 — first working version (2026-11-15)
 
@@ -1411,3 +1427,32 @@ Documentation only; no application code changed.
 - The PRD JSON example parses as valid JSON; all code fences are balanced.
 - `git diff --check` is clean and the change touches only `docs/PRD.md` and
   `docs/DESIGN.md`.
+
+---
+
+## v0.15.2 — arbitrary power key and keyboard e (2026-12-20)
+
+Follow-up to v0.15 after review feedback: an nth-root key existed, but there was no
+button for a general power, and e could not be typed from the keyboard.
+
+### What changed
+
+- The Scientific panel now shows three rows of three keys: `π √ x²` / `e ⁿ√ xⁿ` /
+  `|x| ( )`. The grid uses three columns so nine full-size keys stay balanced; the main
+  keypad remains four columns.
+- Added the `xⁿ` key. It invokes the existing empty-power operation (`^`), so typing the
+  exponent continues in the raised slot; `x²` still pre-fills 2.
+- The keyboard handler now inserts e for the Latin letter `e`, the Cyrillic letter `е`
+  and the physical `KeyE` position, regardless of the active keyboard layout. The e key
+  title shows the shortcut.
+- The PRD and design system were updated in the same change: release notes, interface
+  list, scientific-panel order, decisions, tests, success metrics and the new log entry.
+
+### Verification
+
+- `npm run build` succeeds.
+- Headless Chrome pass confirmed the nine-key order, built `2^10 = 1024` with the `xⁿ`
+  key, and confirmed that pressing `e` inserts Euler's number
+  (`2.71828182846` after Enter).
+- The e shortcut was checked with the Latin character, Cyrillic `е` and the physical
+  `KeyE` code.
