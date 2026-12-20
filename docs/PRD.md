@@ -412,7 +412,7 @@ calculator-react/src/
 > implementation: a single expression string with a parser. The requirements change of
 > 2026-11-15 replaced that input model with a structured tree (fractions and powers as
 > real two-dimensional objects); v0.7 – v0.14 describe that implementation. The PRD
-> sections above describe the current version, v0.14.
+> sections above describe the current product, v0.14 (documentation sync v0.14.1).
 
 ## v0.1 — first working version (2026-11-15)
 
