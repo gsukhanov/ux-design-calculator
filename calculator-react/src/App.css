@@ -1,0 +1,88 @@
+/* ---------- expression editor (KaTeX surface) ---------- */
+
+.expression-viewport {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  /* Scrolling is opt-in via .is-overflowing, so a one-pixel overshoot from the
+     caret's borders cannot raise a scrollbar on a short expression. */
+  overflow-x: hidden;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.expression-viewport.is-overflowing {
+  overflow-x: auto;
+}
+
+/* Thin, quiet scrollbar: it only appears when an expression is too long even at
+   the smallest font size. */
+.expression-viewport::-webkit-scrollbar {
+  height: 6px;
+}
+
+.expression-viewport::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.expression-viewport::-webkit-scrollbar-thumb {
+  background: var(--mantine-color-gray-4);
+  border-radius: 3px;
+}
+
+.expression-editor {
+  flex: 0 0 auto;
+  cursor: text;
+  text-align: right;
+  /* KaTeX sets its own sizing; this is the scale the editor measures against. */
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: var(--mantine-color-text);
+  user-select: none;
+}
+
+.expression-editor .katex {
+  font-size: inherit;
+}
+
+/* The result line is typeset as well, but quietly. */
+.result-value {
+  font-size: 0.95rem;
+  color: var(--mantine-color-dimmed);
+}
+
+.result-value .katex {
+  font-size: inherit;
+}
+
+/* The insertion point: a zero-width span that borrows a blinking border. */
+.dsh-caret {
+  display: inline-block;
+  width: 0;
+  height: 1.05em;
+  margin: 0 1px;
+  vertical-align: -0.12em;
+  border-left: 2px solid var(--mantine-color-blue-6);
+  animation: dsh-blink 1.1s step-end infinite;
+}
+
+/* An empty numerator / denominator / exponent that the cursor is NOT in: a quiet
+   outlined box, so it is visible without competing with the caret. The slot the
+   cursor is in is rendered as a .dsh-caret instead (see lib/latex.js). */
+.dsh-empty {
+  display: inline-block;
+  min-width: 0.62em;
+  padding: 0 1px;
+  border-radius: 4px;
+  /* Matches the `border` design token, so the slot outline and every other
+     hairline in the product are the same grey. */
+  box-shadow: inset 0 0 0 1px var(--mantine-color-gray-4);
+}
+
+@keyframes dsh-blink {
+  50% {
+    border-color: transparent;
+  }
+}

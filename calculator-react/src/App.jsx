@@ -1,0 +1,295 @@
+import React, { useCallback, useEffect, useState } from 'react'
+import { Center, Paper, Stack, Text, Title } from '@mantine/core'
+import Display from './components/Display'
+import Keypad from './components/Keypad'
+import HistoryPanel from './components/HistoryPanel'
+import * as ops from './lib/tree.js'
+import { evaluateTree, formatValue } from './lib/evaluateTree.js'
+import { toPlainText } from './lib/format.js'
+import './App.css'
+
+const HISTORY_KEY = 'calculator.history'
+const SCIENTIFIC_KEY = 'calculator.scientific'
+const HISTORY_LIMIT = 5
+
+function readStoredHistory() {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed?.history) ? parsed.history.slice(0, HISTORY_LIMIT) : []
+  } catch {
+    return []
+  }
+}
+
+function readStoredFlag(key) {
+  try {
+    return window.localStorage.getItem(key) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export default function App() {
+  // The tree and the cursor live together so an edit can never leave the two out
+  // of step: every operation returns both.
+  const [editor, setEditor] = useState({ tree: ops.emptyTree(), cursor: ops.startCursor() })
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [memory, setMemory] = useState(null)
+  const [history, setHistory] = useState(readStoredHistory)
+  const [scientific, setScientific] = useState(() => readStoredFlag(SCIENTIFIC_KEY))
+  const [historyOpen, setHistoryOpen] = useState(false)
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HISTORY_KEY, JSON.stringify({ history }))
+    } catch {
+      // Storage can be full or blocked; the calculator keeps working in memory.
+    }
+  }, [history])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SCIENTIFIC_KEY, String(scientific))
+    } catch {
+      // Ignore: the toggle still works for this session.
+    }
+  }, [scientific])
+
+  const apply = useCallback((operation) => {
+    setError('')
+    setEditor((current) => {
+      const next = operation(current.tree, current.cursor)
+      return { tree: next.tree, cursor: next.cursor }
+    })
+  }, [])
+
+  const placeCursor = useCallback((cursor) => {
+    setError('')
+    setEditor((current) => ({ tree: current.tree, cursor }))
+  }, [])
+
+  const clearAll = useCallback(() => {
+    setEditor({ tree: ops.emptyTree(), cursor: ops.startCursor() })
+    setResult(null)
+    setError('')
+  }, [])
+
+  const handleEvaluate = useCallback(() => {
+    if (editor.tree.length === 0) return
+
+    try {
+      const value = formatValue(evaluateTree(editor.tree))
+      const text = toPlainText(editor.tree)
+      setResult(value)
+      setError('')
+      setHistory((current) => {
+        const latest = current[0]
+        if (latest && latest.text === text && latest.result === value) return current
+        return [
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            text,
+            result: value,
+            timestamp: new Date().toISOString(),
+          },
+          ...current,
+        ].slice(0, HISTORY_LIMIT)
+      })
+    } catch {
+      setResult(null)
+      setError('Error')
+    }
+  }, [editor.tree])
+
+  const handleMemory = useCallback(
+    (action) => {
+      if (action === 'MC') {
+        setMemory(null)
+        return
+      }
+      if (action === 'MR') {
+        if (memory === null) return
+        apply((tree, cursor) => ops.insertValue(tree, cursor, memory))
+        return
+      }
+      if (action === 'M+') {
+        if (result !== null) {
+          setMemory(result)
+          return
+        }
+        try {
+          setMemory(formatValue(evaluateTree(editor.tree)))
+        } catch {
+          // Nothing valid to store yet.
+        }
+      }
+    },
+    [apply, editor.tree, memory, result],
+  )
+
+  const handleKey = useCallback(
+    (token) => {
+      if (token === 'M+' || token === 'MR' || token === 'MC') {
+        handleMemory(token)
+        return
+      }
+
+      setResult(null)
+
+      switch (token) {
+        case '+':
+        case '-':
+        case '*':
+          apply((tree, cursor) => ops.insertOperator(tree, cursor, token))
+          break
+        case '/':
+          apply((tree, cursor) => ops.wrapFraction(tree, cursor))
+          break
+        case '^':
+          apply((tree, cursor) => ops.wrapPower(tree, cursor))
+          break
+        case '^2':
+          apply((tree, cursor) => ops.wrapPower(tree, cursor, 2))
+          break
+        case '√':
+          apply((tree, cursor) => ops.insertRoot(tree, cursor))
+          break
+        case '(':
+          apply((tree, cursor) => ops.insertGroup(tree, cursor))
+          break
+        case ')':
+          apply((tree, cursor) => ops.closeGroup(tree, cursor))
+          break
+        case '.':
+          apply((tree, cursor) => ops.insertDecimal(tree, cursor))
+          break
+        case '=':
+          handleEvaluate()
+          break
+        default:
+          if (/^[0-9]$/.test(token)) apply((tree, cursor) => ops.insertDigit(tree, cursor, token))
+      }
+    },
+    [apply, handleEvaluate, handleMemory],
+  )
+
+  const handleBackspace = useCallback(() => {
+    setError('')
+    setResult(null)
+    apply((tree, cursor) => ops.deleteBackward(tree, cursor))
+  }, [apply])
+
+  const move = useCallback(
+    (direction) => {
+      setError('')
+      apply((tree, cursor) => ops.moveCursor(tree, cursor, direction))
+    },
+    [apply],
+  )
+
+  const moveVertical = useCallback(
+    (direction) => {
+      setError('')
+      apply((tree, cursor) => ops.moveVertical(tree, cursor, direction))
+    },
+    [apply],
+  )
+
+  const handleHistoryPick = useCallback(
+    (item) => {
+      apply((tree, cursor) => ops.insertValue(tree, cursor, item.result))
+      setHistoryOpen(false)
+    },
+    [apply],
+  )
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const { key } = event
+
+      if (/^[0-9]$/.test(key)) {
+        handleKey(key)
+      } else if (key === '.' || key === ',') {
+        handleKey('.')
+      } else if (key === '+' || key === '-' || key === '*' || key === '/' || key === '^') {
+        handleKey(key)
+      } else if (key === '(' || key === ')') {
+        handleKey(key)
+      } else if (key === 'ArrowRight') {
+        event.preventDefault()
+        move(1)
+      } else if (key === 'ArrowLeft') {
+        event.preventDefault()
+        move(-1)
+      } else if (key === 'ArrowUp') {
+        event.preventDefault()
+        moveVertical(-1)
+      } else if (key === 'ArrowDown') {
+        event.preventDefault()
+        moveVertical(1)
+      } else if (key === 'Enter' || key === '=') {
+        event.preventDefault()
+        handleEvaluate()
+      } else if (key === 'Backspace') {
+        event.preventDefault()
+        handleBackspace()
+      } else if (key === 'Escape' || key.toLowerCase() === 'c') {
+        clearAll()
+      } else {
+        return
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [clearAll, handleBackspace, handleEvaluate, handleKey, move, moveVertical])
+
+  const label = `Expression: ${toPlainText(editor.tree)}`
+
+  return (
+    <Center mih="100vh" p="md">
+      <Paper withBorder shadow="sm" radius="lg" p="md" w="100%" maw={420}>
+        <Stack gap="sm">
+          <Stack gap={2} align="center">
+            <Title order={1} size="h4">
+              Calculator
+            </Title>
+            <Text size="xs" c="dimmed">
+              Type or click. Enter evaluates, arrows move, Esc clears.
+            </Text>
+          </Stack>
+
+          <Display
+            tree={editor.tree}
+            cursor={editor.cursor}
+            onPlaceCursor={placeCursor}
+            label={label}
+            result={result}
+            error={error}
+            memorySet={memory !== null}
+          />
+
+          <Keypad
+            onKey={handleKey}
+            onEquals={handleEvaluate}
+            onClear={clearAll}
+            onBackspace={handleBackspace}
+            onToggleScientific={() => setScientific((value) => !value)}
+            scientific={scientific}
+          />
+
+          <HistoryPanel
+            open={historyOpen}
+            items={history}
+            onToggle={() => setHistoryOpen((value) => !value)}
+            onPick={handleHistoryPick}
+          />
+        </Stack>
+      </Paper>
+    </Center>
+  )
+}

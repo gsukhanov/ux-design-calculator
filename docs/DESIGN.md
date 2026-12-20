@@ -1,0 +1,474 @@
+---
+version: alpha
+name: Calculator Pad
+description: >-
+  A light, instrument-like calculator whose expressions are typeset mathematics:
+  fractions stack, powers rise, brackets size themselves, and one narrow card holds
+  the whole product.
+---
+
+# Calculator Pad — Design System
+
+## Overview
+
+**Product.** A single-screen calculator for long expressions, used by students and
+office workers who alternate between typing and clicking. It is a two-dimensional
+math editor rather than a text field: pressing `/` builds a stacked fraction, `^`
+builds a raised exponent, `√` builds a radical, and brackets are structures you can
+type into. There is no navigation, no accounts and no settings surface.
+
+**Personality.** Quiet instrument, not dashboard. The visual weight sits in the typed
+mathematics and the keys, not in the chrome. Surfaces are flat and light; depth appears
+only at the card boundary. Colour is functional: every hue encodes a key family, so the
+keypad can be scanned without reading labels.
+
+**Two visual languages, on purpose.**
+
+- **Mathematics** is typeset by KaTeX — serif math face, black ink, real fraction bars,
+  raised exponents, sized radicals. It is the content.
+- **Chrome** is Mantine with a system sans stack — title, hints, keys, history. It is
+  the instrument around the content.
+
+Never let the two swap roles: the expression is not styled like a key, and keys are not
+set in a math face.
+
+**Reference point.** A physical desk calculator, with the maths of a textbook page.
+
+### What the current version looks like
+
+| State | What is on screen |
+|---|---|
+| Empty | Centred white card on a light grey page. Title and hint. The display is blank except for a blinking blue caret at the right edge and a faint `M` bottom-left. Mode switch on **Basic**. Memory row, keypad, `History 0`. |
+| Typing a number | Digits collect to the left of the caret; the caret is a thin 2px blue line. |
+| Empty slot, not focused | A quiet outlined box the width of one digit (e.g. a denominator you have stepped out of). |
+| Empty slot, focused | Only a caret — never a filled or outlined box. |
+| Fraction | Numerator above a rule, denominator below; caret sits inside the focused half. |
+| Power | Base at normal height with a smaller exponent raised to the upper right. |
+| Root / brackets | Radical bar over the radicand; brackets that grow with their content. |
+| Evaluated | The expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. |
+| History open | Rows read expression on the left (grey, plain text) and answer on the right (near-black, semibold), newest first, five maximum, scrolling inside 170px. |
+
+**Order of elements is fixed:** title → hint → display → mode switch → memory row →
+scientific row (collapsible) → keypad → history.
+
+## Colors
+
+A neutral ladder plus three accents; every value is a Mantine 9 palette token named
+here by role.
+
+```yaml
+colors:
+  primary: "#228BE6"
+  primary-hover: "#1C7ED6"
+  primary-soft: "#D0EBFF"
+  primary-soft-hover: "#A5D8FF"
+  primary-strong: "#1864AB"
+  on-primary: "#FFFFFF"
+  scientific: "#087F5B"
+  scientific-soft: "#C3FAE8"
+  scientific-soft-hover: "#96F2D7"
+  danger: "#C92A2A"
+  danger-soft: "#FFE3E3"
+  danger-soft-hover: "#FFC9C9"
+  surface: "#FFFFFF"
+  surface-page: "#F8F9FA"
+  surface-soft: "#F1F3F5"
+  surface-soft-hover: "#E9ECEF"
+  border: "#CED4DA"
+  text-primary: "#000000"
+  text-muted: "#868E96"
+  text-muted-strong: "#495057"
+  text-idle: "#CED4DA"
+  focus-ring: "#228BE6"
+```
+
+- **Primary / blue (`#228BE6`)** — arithmetic. Pale blue fills the operator keys, deep
+  blue (`#1864AB`) is their label colour, and saturated blue marks exactly three
+  things: the `=` key, the selected mode segment, and the **caret**. Nothing else.
+- **Scientific / teal (`#087F5B`)** — scientific keys only (`√`, `x²`, `(`, `)`). Teal
+  keeps the scientific row from reading as "more operators".
+- **Danger / red (`#C92A2A`)** — destructive only. Today that is `C`.
+- **Neutrals** — `#F8F9FA` page, `#FFFFFF` card and default keys, `#F1F3F5` quiet fills
+  (memory keys, switch track, count badge), `#CED4DA` every 1px border and the outline
+  of an unfocused empty slot.
+- **Mathematics ink** is `#000000` (`text-primary`). Math is never tinted: structure
+  and readability come from layout, not colour.
+- **Text** — near-black for anything you must read; `#868E96` for secondary information;
+  `#495057` where secondary text must stay legible (switch label).
+
+**Measured contrast (approximately, on their actual backgrounds):**
+
+| Pair | Ratio | Verdict |
+|---|---|---|
+| `#1864AB` on `#D0EBFF` (operator keys) | ≈ 4.9:1 | passes AA |
+| `#495057` on `#FFFFFF` | ≈ 8.2:1 | passes AA |
+| `#087F5B` on `#C3FAE8` (scientific keys) | ≈ 4.3:1 | marginal; fine for 18px glyphs, not for body text |
+| `#000000` on `#FFFFFF` (the expression) | ≈ 21:1 | passes AAA |
+| `#FFFFFF` on `#228BE6` (equals, selected mode) | ≈ 3.6:1 | passes for large text only |
+| `#868E96` on `#FFFFFF` (hint, result, history text) | ≈ 3.3:1 | **fails AA for 12–15px text** |
+
+The dimmed grey is the one known gap. Use `text-muted-strong` for anything a user must
+read and keep `text-muted` for supporting metadata.
+
+## Typography
+
+Two families with separate jobs, both served locally — no network font fetch.
+
+```yaml
+typography:
+  expression-math:
+    fontFamily: "KaTeX_Main, Times New Roman, serif"
+    fontSize: 30.4px
+    fontWeight: 400
+    lineHeight: 1.2
+    letterSpacing: 0em
+  expression-math-min:
+    fontFamily: "KaTeX_Main, Times New Roman, serif"
+    fontSize: 14.4px
+    fontWeight: 400
+    lineHeight: 1.2
+    letterSpacing: 0em
+  result-math:
+    fontFamily: "KaTeX_Main, Times New Roman, serif"
+    fontSize: 15.2px
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: 0em
+  app-title:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 18px
+    fontWeight: 700
+    lineHeight: 1.4
+    letterSpacing: 0em
+  app-hint:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: 0em
+  mode-label:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 14px
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: 0em
+  key-label:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 18px
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: 0em
+  key-label-strong:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 18px
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: 0em
+  key-label-small:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: 0em
+  history-header:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: 0em
+  history-expression:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.3
+    letterSpacing: 0em
+  history-result:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 12px
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: 0em
+  memory-flag:
+    fontFamily: "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+    fontSize: 12px
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: 0em
+```
+
+- **The expression** is sized by a fit rule, not by a fixed step: 30.4px (1.9rem) is the
+  ceiling, 14.4px (0.9rem) the floor. The editor measures itself and shrinks one step at
+  a time until it fits the display; it scrolls only if it is still too wide at the floor.
+  Short input is always at full size.
+- **The answer** is typeset too, at 15.2px (0.95rem) in `text-muted`. Values outside
+  `1e-6 … 1e9` are written as `m × 10ⁿ`, so scientific answers read as maths rather
+  than as `1.245e-12`.
+- **Italics belong to variables**, which the product does not have yet. Numbers, signs
+  and brackets set upright. Do not italicise a number to make it look "mathy".
+- **Chrome text** keeps the system sans stack; weight 400/500 for structure, 600/700
+  for emphasis. Digits on keys are 600, operators 500 — that contrast is what makes
+  the grid scannable.
+- **12px is the floor** for chrome and is reserved for metadata.
+
+## Layout
+
+A single centred column: one card, one reading direction, vertical rhythm only.
+
+```yaml
+spacing:
+  hairline: 1px
+  xs: 10px
+  sm: 12px
+  md: 16px
+  lg: 20px
+  xl: 32px
+```
+
+- **Page:** full viewport height, centred both axes, `16px` padding. Background
+  `#F8F9FA`.
+- **Card:** max width **420px**, width 100%, padding `16px`, radius `16px`.
+- **Vertical rhythm:** `12px` between major blocks.
+- **Display:** the expression area reserves `60px` minimum height so the card does not
+  jump when a fraction or power grows; the expression is right-aligned and wraps onto
+  multiple lines when it is a tall structure. The answer line is `22px` tall and
+  reserves its space even when empty.
+- **Keypad:** 4-column grid, `10px` gap, keys `48px` tall, `8px` radius. `0` spans two
+  columns; `=` spans the last column across the `1 2 3` row and the `0 .` row.
+- **Memory row:** three equal keys, `32px` tall — deliberately shorter, so it reads as
+  a secondary strip.
+- **Mode switch:** full width, `4px` inner padding, `14px` label.
+- **History:** header padded `10px`/`12px`; rows `6px`/`10px`; list scrolls inside a
+  `170px` cap. History lives inside the card, never as an overlay.
+- **No responsive variants exist.** Below 420px the card fills the width; touch spacing,
+  a number-only keypad and a stacked history are not defined.
+
+## Elevation & Depth
+
+Depth is used **once**: the card floats above the page. Everything inside is flat and
+separated by 1px borders and colour, never by shadow.
+
+- **Page** — flat `#F8F9FA`.
+- **Card** — `#FFFFFF`, `1px solid #CED4DA`, radius `16px`, shadow
+  `0 1px 3px rgb(0 0 0 / 0.05), 0 10px 15px -5px rgb(0 0 0 / 0.05), 0 7px 7px -5px rgb(0 0 0 / 0.04)`.
+  This is the only shadow in the product.
+- **Keys and panels** — 1px border on white, or a flat tinted fill (blue, teal, red)
+  with no border and no shadow. Hover shifts the fill one step; pressed applies a 1px
+  downward translate.
+- **Mathematics has no elevation at all.** A fraction bar is a rule, not a bordered
+  card; a radical is a stroke, not a panel.
+- **Nested surfaces** — display, keypad and history are separations of content inside
+  the card, not cards themselves.
+
+## Shapes
+
+Soft-rectangular for chrome; mathematically exact for content.
+
+```yaml
+rounded:
+  none: 0px
+  sm: 4px
+  md: 8px
+  lg: 16px
+  xl: 32px
+  full: 9999px
+```
+
+- **Card:** `lg` (16px) — the only large radius.
+- **Keys, display panel, history panel, mode switch:** `md` (8px).
+- **History rows:** `sm` (4px).
+- **Unfocused empty slot:** `sm` (4px) — small enough to read as a placeholder, not a key.
+- **Count badge:** `full` — a `16px` pill.
+- **Math shapes are the renderer's, not ours.** Fraction rules, radical bars and
+  exponent positions come from KaTeX. Do not hand-draw a fraction with borders, or a
+  power with `position: absolute`; that is how the two visual languages would start to
+  disagree.
+
+## Components
+
+Keys and chrome are Mantine; the expression is KaTeX. A new key must be assigned one of
+five roles rather than styled individually.
+
+```yaml
+components:
+  app-card:
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
+    borderWidth: "{spacing.hairline}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.md}"
+    maxWidth: 420px
+    boxShadow: "0 1px 3px rgb(0 0 0 / 0.05), 0 10px 15px -5px rgb(0 0 0 / 0.05), 0 7px 7px -5px rgb(0 0 0 / 0.04)"
+  display-panel:
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
+    borderWidth: "{spacing.hairline}"
+    rounded: "{rounded.md}"
+    padding: "{spacing.sm}"
+  expression-viewport:
+    minHeight: 60px
+    padding: 0px
+  expression-editor:
+    textColor: "{colors.text-primary}"
+    typography: "{typography.expression-math}"
+  expression-editor-shrunk:
+    typography: "{typography.expression-math-min}"
+  caret:
+    backgroundColor: "{colors.primary}"
+    width: 2px
+    height: 1.05em
+  empty-slot:
+    borderColor: "{colors.border}"
+    borderWidth: "{spacing.hairline}"
+    rounded: "{rounded.sm}"
+    width: 0.62em
+  result-value:
+    textColor: "{colors.text-muted}"
+    typography: "{typography.result-math}"
+  memory-flag:
+    textColor: "{colors.text-idle}"
+    typography: "{typography.memory-flag}"
+  memory-flag-active:
+    textColor: "{colors.primary}"
+  mode-switch:
+    backgroundColor: "{colors.surface-soft}"
+    rounded: "{rounded.md}"
+    padding: 4px
+    typography: "{typography.mode-label}"
+  mode-switch-label:
+    textColor: "{colors.text-muted-strong}"
+  mode-switch-selected:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.md}"
+  key-default:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text-primary}"
+    borderColor: "{colors.border}"
+    borderWidth: "{spacing.hairline}"
+    rounded: "{rounded.md}"
+    height: 48px
+    typography: "{typography.key-label}"
+  key-digit:
+    textColor: "{colors.text-primary}"
+    typography: "{typography.key-label-strong}"
+  key-operator:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary-strong}"
+    rounded: "{rounded.md}"
+    height: 48px
+    typography: "{typography.key-label}"
+  key-operator-hover:
+    backgroundColor: "{colors.primary-soft-hover}"
+  key-scientific:
+    backgroundColor: "{colors.scientific-soft}"
+    textColor: "{colors.scientific}"
+    rounded: "{rounded.md}"
+    height: 48px
+    typography: "{typography.key-label}"
+  key-scientific-hover:
+    backgroundColor: "{colors.scientific-soft-hover}"
+  key-danger:
+    backgroundColor: "{colors.danger-soft}"
+    textColor: "{colors.danger}"
+    rounded: "{rounded.md}"
+    height: 48px
+    typography: "{typography.key-label}"
+  key-danger-hover:
+    backgroundColor: "{colors.danger-soft-hover}"
+  key-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.md}"
+    height: 106px
+    typography: "{typography.key-label}"
+  key-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+  key-memory:
+    backgroundColor: "{colors.surface-soft}"
+    textColor: "{colors.text-primary}"
+    rounded: "{rounded.md}"
+    height: 32px
+    typography: "{typography.key-label-small}"
+  key-memory-hover:
+    backgroundColor: "{colors.surface-soft-hover}"
+  history-panel:
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.border}"
+    borderWidth: "{spacing.hairline}"
+    rounded: "{rounded.md}"
+  history-header:
+    textColor: "{colors.text-muted}"
+    typography: "{typography.history-header}"
+    paddingY: 10px
+    paddingX: 12px
+  history-row:
+    backgroundColor: "{colors.surface-page}"
+    rounded: "{rounded.sm}"
+    paddingY: 6px
+    paddingX: 10px
+  history-expression:
+    textColor: "{colors.text-muted}"
+    typography: "{typography.history-expression}"
+  history-result:
+    textColor: "{colors.text-primary}"
+    typography: "{typography.history-result}"
+  history-count:
+    backgroundColor: "{colors.surface-soft}"
+    textColor: "{colors.text-muted-strong}"
+    typography: "{typography.key-label-small}"
+    rounded: "{rounded.full}"
+    height: 16px
+  focus-ring:
+    outlineColor: "{colors.focus-ring}"
+    outlineWidth: 2px
+    outlineOffset: 1px
+```
+
+**Five key roles, and no sixth:**
+
+| Role | Fill | Label | Keys |
+|---|---|---|---|
+| Default | card white + border | near-black | digits |
+| Operator | pale blue | deep blue | `÷` `×` `−` `+` |
+| Scientific | pale teal | deep teal | `√` `x²` `(` `)` |
+| Danger | pale red | deep red | `C` |
+| Primary | solid blue | white | `=` |
+
+**Expression states, and the one rule that matters:** the slot the cursor is in renders
+as `caret` — the same element as the caret between typed digits. An empty but unfocused
+slot renders as `empty-slot`. There is no third style, and no CSS that turns a box into
+a caret. That rule exists because the two states drifted apart once already.
+
+> Note: `borderWidth`, `borderColor`, `boxShadow`, `maxWidth`, `minHeight`, `paddingX`,
+> `paddingY`, `outlineColor`, `outlineWidth` and `outlineOffset` fall slightly outside the
+> spec's component property list. They are recorded as literal CSS because the format has
+> no elevation, border-width or outline group. Consumers should treat them as advisory.
+
+## Do's and Don'ts
+
+- Do let KaTeX typeset every piece of mathematics. Never fake a fraction with borders,
+  a power with absolute positioning, or a radical with a background image.
+- Don't restyle the focused empty slot into a caret. Render the caret itself; a second
+  style rule that imitates it will eventually disagree with it.
+- Do keep unfocused empty slots quietly outlined (`#CED4DA`, 4px radius) so the user can
+  see what is still to be filled.
+- Don't tint mathematics. Ink is `#000000`; blue belongs to keys, the caret and the
+  selected mode.
+- Do keep the expression right-aligned so it follows the keypad's right edge.
+- Don't shrink the expression below `14.4px`; below that, scroll (thin 6px bar) rather
+  than make it unreadable.
+- Do typeset results outside `1e-6 … 1e9` as `m × 10ⁿ`; don't print the language's
+  `1.245e-12`.
+- Do keep exactly one filled primary button per screen — today that is `=`.
+- Don't give a new key family a fourth colour: blue = compute, teal = scientific,
+  red = destructive, grey = chrome.
+- Do keep keypad keys `48px` tall in four columns; muscle memory lives in the layout.
+- Don't add shadows to keys, panels or mathematics. One elevation level only.
+- Do use `text-muted-strong` (`#495057`) for text at 12–15px; `text-muted` (`#868E96`)
+  measures ≈ 3.3:1 on white and is metadata-only.
+- Don't introduce an icon set. Glyphs come from the system and math fonts; where a glyph
+  failed (`⌫`), the key was spelled out (`DEL`).
+- Do preserve the visible focus ring (`2px` blue, `1px` offset) on every interactive
+  element; the keypad and the editor are fully keyboard-operable.
+- Don't define dark mode by inverting these values; a dark scheme needs its own contrast
+  pass, and `KaTeX` sets math ink that must be re-tested against a dark surface.

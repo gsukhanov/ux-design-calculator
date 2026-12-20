@@ -1,0 +1,12 @@
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  /* The calculator card is white; a tinted page keeps it from melting into the
+     background on a large screen. */
+  background: var(--mantine-color-gray-0);
+}

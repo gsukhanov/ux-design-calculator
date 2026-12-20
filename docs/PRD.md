@@ -1,0 +1,1003 @@
+# Calculator Project PRD
+
+## Project Overview
+
+### User and Problem
+**Target User**: University students and anyone who needs to perform calculations quickly without typing full expressions manually. The app solves the problem of inefficient calculator usage - users can either type expressions or use mouse clicks, but not both conveniently.
+
+**Problem Solved**: A calculator that supports both keyboard typing and mouse clicks for entering expressions, with standard mathematical notation and operator precedence, making it more convenient than standard calculators for users who have access to both mouse and keyboard.
+
+**Problem Solved (amended 2026-11-15)**: Linear text is a poor fit for expressions that are
+two-dimensional on paper. A student writing `(3+4)/2` in a calculator has to invent
+parentheses for a fraction that needs none on paper, and `2^10` has to be spelled out
+with a caret. The calculator therefore behaves like **Desmos**: pressing `/` builds a
+real stacked fraction with a numerator and a denominator you type into, and pressing a
+power key builds a real superscript exponent. The expression on screen is the
+expression being computed — no bracket juggling, no caret soup — while typing and
+clicking remain equally available at every level of nesting.
+
+## Usage Scenario
+
+**Basic Calculation**: User wants to calculate "3 + 4 * 2 - 1"
+1. User types "3" or clicks number button 3
+2. User types "+" or clicks operation button +
+3. User types "4" or clicks number button 4
+4. User types "*" or clicks operation button *
+5. User types "2" or clicks number button 2
+6. User types "-" or clicks operation button -
+7. User types "1" or clicks number button 1
+8. User presses "Enter" or clicks "=" button
+9. Result displays: 10 (since 3 + 8 - 1 = 10)
+
+**Structured Calculation (amended 2026-11-15)**: User wants to calculate "3/4 + 2^5"
+1. User types "3", then presses "/" (or clicks the fraction key)
+2. The entry turns into a stacked fraction: `3` above the rule, cursor moves into the
+   empty denominator below it
+3. User types "4" — the fraction reads three quarters
+4. User presses the right arrow key to leave the fraction, then types "+"
+5. User types "2", then "^" — a small raised box appears above and to the right
+6. User types "5" — the exponent reads 2 to the fifth power
+7. User presses "Enter"
+8. Result displays: 32.75 (0.75 + 32)
+
+The same expression typed linearly would have been `(3/4)+2^5`; the structured version
+needs no brackets and matches how the expression is written by hand.
+
+## Screens and Navigation
+
+### Option A: Single Page Application (Recommended for 1-2 hour prototype)
+- **Calculator Screen**: Main interface with display and buttons
+- **No navigation needed** - everything on one page
+- **Elements**: 
+  - Editable expression field (the expression is built in place, not typed as a plain
+    string: fractions stack, exponents rise, brackets size themselves)
+  - Number buttons (0-9)
+  - Operation buttons (+, -, *, /) — `/` builds a fraction and `^` builds an exponent
+  - Scientific functions toggle (√, x², brackets)
+  - Memory buttons (M+, MR, MC)
+  - Clear (C) and Delete (DEL) buttons
+  - Equals (=) button
+  - History panel (collapsible)
+
+### Option B: Two-Page Application
+- **Home Screen**: Basic calculator mode
+- **Scientific Screen**: Scientific functions accessible via toggle
+- **Navigation**: Toggle button to switch between modes
+
+### Option C: Pop-over/Modal Design
+- Calculator appears as modal when focused
+- Persistent minimal header with expression history
+
+**Recommended**: Option A (Single Page) for fastest prototype.
+
+## First Version Functionality
+
+> **Amended 2026-11-15.** Items 3-6 changed from "build a text string" to
+> "build a structured expression tree". Everything else in this list still holds.
+
+### Core Features (MVP)
+1. **Basic arithmetic**: +, -, *, / with correct precedence, now determined by the
+   structure of the expression rather than by parsing a string
+2. **Number input**: Via keyboard (number keys) and mouse (button clicks)
+3. **Structured fraction input**: pressing `/` (or the fraction key) turns the
+   current entry into a stacked numerator/denominator pair with a fraction rule, and
+   places the cursor in the denominator so the next digits go there
+4. **Structured power input**: pressing `^` creates an empty raised exponent slot and
+   focuses it; the existing `x²` key creates a power whose exponent is already `2`
+5. **Cursor navigation**: arrow keys (and clicking) move the insertion point between
+   the base line, a numerator, a denominator and an exponent, including nested ones
+6. **Structured editing**: DEL removes the digit under the cursor, or the whole
+   structure when its slot is empty (deleting an empty denominator removes the
+   fraction rather than leaving a broken one)
+7. **Equals calculation**: Press Enter or = button
+8. **Clear functionality**: C button clears the whole expression
+9. **Memory storage**: M+ stores current value, MR recalls it
+10. **History**: Simple list of last 5 calculations
+11. **Basic error handling**: Division by zero and empty slots display an error message
+
+### Interface Elements
+- Editable expression field (fraction rule, raised exponents, sized brackets)
+- Result line below the expression
+- Numeric keypad (0-9)
+- Operation keypad (+, -, *, /), where `/` and `^` build structures
+- Scientific functions panel (toggleable)
+- Memory functions (M+, MR, MC)
+- Clear and delete buttons
+- Equals button
+- History panel (collapsible)
+
+## Out of Scope - First Version
+
+> **Amended 2026-11-15.** "Function like Desmos" is read narrowly: two-dimensional
+> **fractions and powers** (plus the existing `√` and brackets). It is not a request
+> for the rest of the Desmos product, which is explicitly excluded below.
+
+### Deferred to Future Versions
+- Variable support (x, y, etc.) and constants (π, e)
+- Advanced scientific functions (log, ln, trigonometry in depth)
+- Further structures: nth root, absolute-value bars, subscripts, summation and product
+- Unit conversions
+- Programming mode
+- Export/import functionality
+- Dark/light theme fully styled
+- Responsive mobile design
+- User accounts or persistence beyond local storage
+
+### Not Included
+- Graphing, plotting, tables of values
+- Sliders, animation, regression
+- User-defined functions and lists
+- Geometry tool, 3-D surface plots
+- LaTeX or code-style text entry as an alternative input mode
+- Programmer mode (binary/hex)
+- Financial calculations
+
+## Data Storage
+
+### Local Storage Strategy
+- **Current expression**: React state (in-memory), held as an expression **tree**, not
+  a string (see the amended model below)
+- **Calculation history**: localStorage (persists across sessions, last 5 entries)
+- **Memory value**: React state (in-memory, lost on page refresh)
+- **Scientific mode toggle**: localStorage (remembers user preference)
+
+### Expression Model (amended 2026-11-15)
+
+The expression is a recursive tree. A node is one of:
+
+| Node | Holds | Renders as |
+|---|---|---|
+| `number` | digits and one optional decimal point | plain text |
+| `binary` | operator (`+ - * / ^`) plus `left` and `right` nodes | operator between children |
+| `fraction` | `numerator` node, `denominator` node | stacked, rule between |
+| `power` | `base` node, `exponent` node | exponent raised and smaller |
+| `root` | `radicand` node | radical sign over the radicand |
+| `group` | one child node | auto-sized brackets |
+
+Empty slots are explicit (`null` children) so the cursor can sit inside an unfinished
+fraction or exponent. That is what makes "press `/`, cursor lands in the denominator"
+possible.
+
+### Data Structure (localStorage)
+
+The tree is stored alongside a plain-text rendering, because history rows only need to
+display and reuse the answer, while the text keeps the stored data readable:
+
+```json
+{
+  "history": [
+    {
+      "id": "1731700000000-a1b2c",
+      "expression": {
+        "type": "binary",
+        "op": "+",
+        "left": { "type": "fraction", "numerator": { "type": "number", "value": 3 }, "denominator": { "type": "number", "value": 4 } },
+        "right": { "type": "power", "base": { "type": "number", "value": 2 }, "exponent": { "type": "number", "value": 5 } }
+      },
+      "text": "(3/4)+2^5",
+      "result": 32.75,
+      "timestamp": "2026-11-15T22:45:00"
+    },
+    { "id": "1731699000000-c3d4e", "expression": { "type": "binary", "op": "-", "left": { "type": "number", "value": 9 }, "right": { "type": "number", "value": 18 } }, "text": "9-18", "result": -9, "timestamp": "2026-11-15T22:31:00" }
+  ]
+}
+```
+
+The `text` field is generated from the tree (with brackets inserted where the tree
+requires them) and is never the source of truth.
+
+## Technical Solutions
+
+### Frontend
+- **Framework**: React 18+ with Vite
+- **Styling**: Mantine 9 (`@mantine/core` + `@mantine/hooks`) - component library
+  adopted in v0.4, see the implementation log. The original plan was CSS modules or
+  styled-components; that changed by agreement on 2026-11-15.
+- **State Management**: React useState/useContext for simple state
+- **Routing**: Not needed for single-page app
+- **Storage**: browser localStorage API for history persistence
+
+### Component Structure
+
+> **Amended 2026-11-15.** The display is no longer a text box: it becomes an editable
+> expression surface. The modules below are the planned shape; the current
+> implementation still holds a string (see the requirements-change log).
+
+```
+Calculator/
+  App.jsx                  root: holds the expression tree, result, memory, history
+  components/
+    Display.jsx           result line + memory flag (unchanged)
+    ExpressionEditor.jsx  the editable field: focus, cursor, key handling
+    nodes/
+      NumberNode.jsx      digits
+      BinaryNode.jsx      operator between two children
+      FractionNode.jsx    stacked numerator / denominator with a rule
+      PowerNode.jsx       base with a raised, smaller exponent
+      RootNode.jsx        radical with radicand below and a bar above
+      GroupNode.jsx       auto-sized brackets around one child
+      Slot.jsx            empty placeholder the cursor can sit in
+    Keypad.jsx            keys now emit structural commands, not text tokens
+    HistoryPanel.jsx      unchanged except for the stored shape
+  lib/
+    tree.js               constructors, insertion, deletion, cursor paths
+    evaluateTree.js       numeric evaluation of a tree (replaces the string parser)
+    format.js             tree -> plain text for history rows and copy/paste
+```
+
+### Key Implementation Decisions
+1. **The tree is the source of truth.** Evaluation walks the tree; precedence is a
+   consequence of structure, so the shunting-yard parser is no longer on the input path
+   (it may be kept only if tree-to-RPN conversion proves simpler for `evaluateRpn`).
+2. **Cursor = path, not caret offset.** The insertion point is an array of child
+   indices from the root (e.g. `["left", "denominator"]`), plus a flag for
+   "before/after node". This is what makes nested fractions and exponents navigable.
+3. **`/` and `^` build structures, they do not insert characters.** Pressing `/` with
+   a number under the cursor wraps that number as the numerator and puts the cursor in
+   an empty denominator, matching Desmos. Pressing `^` creates an empty exponent slot
+   focused immediately.
+4. **An empty slot is drawn, not inferred.** An empty numerator, denominator or
+   exponent shows a faint placeholder; the expression is "incomplete" rather than
+   invalid until evaluated.
+5. **Backspace deletes structure when the slot is empty,** otherwise one character.
+   Deleting the contents of a fraction collapses it back to the value it replaced.
+6. **Hybrid input stays.** Every structural action is available both as a key
+   (`/`, `^`) and as a button, and clicking inside a slot moves the cursor there.
+7. **Error states**: Division by zero, incomplete slots, or a root of a negative
+   number show `Error`, cleared by `C`.
+8. **Memory**: Single stored value, MR recalls it.
+9. **History**: local storage, limited to 5 entries, storing tree plus text.
+10. **Precision**: results are formatted to 12 significant digits to avoid floating
+    point noise (`0.1 + 0.2` shows `0.3`).
+
+## Testing Strategies
+
+### 1. Functional Testing
+- Test all basic arithmetic operations: +, -, *, /
+- Test operator precedence: 3+4*2 should = 11, not 14
+- Test division by zero error handling
+- Test clear and delete functions
+- Test memory functions (M+, MR, MC)
+
+### 2. Structured Input Testing (added 2026-11-15)
+- **Fraction creation**: type `3`, press `/`, confirm a stacked fraction appears with
+  `3` above the rule and the cursor in the empty denominator; type `4`; confirm the
+  expression reads three quarters and evaluates to 0.75
+- **Fraction wrapping**: with the cursor after a multi-digit number (`12`), press `/`
+  and confirm the whole number `12` becomes the numerator (not just the last digit)
+- **Power creation**: type `2`, press `^`, confirm a raised empty slot is focused;
+  type `5`; confirm the result is 32
+- **Nesting**: build `(1/2)^3` — a fraction inside a power — and confirm the cursor
+  can move between base and exponent, and the result is 0.125
+- **Deep nesting**: build `1/(2/(3/4))` and confirm evaluation and cursor movement at
+  three levels
+- **Slot emptying**: delete the digit in a denominator, confirm the slot becomes empty
+  and shows a placeholder, then press DEL again and confirm the fraction collapses
+- **Incomplete expression**: press `/` with an empty numerator and press Enter: expect
+  `Error`, not a crash
+- **Division by zero inside a fraction**: `1/0` shows `Error`
+- **Mixed input**: build a fraction using only mouse clicks, then a power using only
+  the keyboard, and confirm both work in one expression
+
+### 3. Input Method Testing
+- Test number entry via keyboard number keys
+- Test number entry via mouse clicks
+- Test equals via Enter key and = button
+- Test all keyboard shortcuts work
+- Test arrow-key movement across slots, and clicking a slot to move the cursor there
+
+### 4. Persistence Testing
+- Calculate something, refresh page, verify history persists
+- Test that history limits to 5 entries
+- Test memory is lost on refresh (expected behavior)
+- Confirm a stored history entry survives a reload and still shows its expression text
+  and answer
+
+## Success Metrics
+
+- Calculator correctly evaluates expressions with correct precedence
+- **Pressing `/` produces a real stacked fraction and typing continues in the
+  denominator; pressing `^` produces a real superscript exponent**
+- **Nested fractions and powers can be built, navigated and edited without brackets**
+- Both keyboard and mouse input methods work at every nesting level
+- Basic error handling (division by zero, empty slot) works
+- History persists across page refresh (up to 5 entries)
+- Memory functions work as expected
+- Application loads and runs without crashes
+
+---
+
+# Implementation Log
+
+> **Read this first.** Everything in this log (v0.1 – v0.6.1) describes the **linear
+> text** implementation: a single expression string with a parser. The requirements
+> change of 2026-11-15 replaces that input model with a structured tree (fractions and
+> powers as real two-dimensional objects). That work has **not been started**; the code
+> in the repository is still the string version described below.
+
+## v0.1 — first working version (2026-11-15)
+
+Runs locally at **http://127.0.0.1:5173/** (`npm run dev` inside `calculator-react/`).
+Not published anywhere.
+
+### What was built (against "First Version Functionality")
+
+| # | PRD item | Status | How it works |
+|---|----------|--------|--------------|
+| 1 | Basic arithmetic `+ - * /` with precedence | Done | Real parser, precedence is explicit in the code |
+| 2 | Number input, keyboard + mouse | Done | Physical keys and on-screen buttons feed the same handler |
+| 3 | Chained expressions (`3+4*2-1`) | Done | Single expression string, evaluated as a whole |
+| 4 | Equals via `Enter` or `=` | Done | Both routes call the same evaluate function |
+| 5 | Clear `C` and delete `⌫` | Done | `⌫` removes one key press; `^2` is removed as a single unit |
+| 6 | Memory `M+` / `MR` | Done | `M+` stores the current answer (or evaluates the expression if there is no answer yet), `MR` inserts it, `MC` clears; "M" indicator in display |
+| 7 | History, last 5, collapsible | Done | Clicking an entry inserts its answer into the expression; persists in localStorage |
+| 8 | Basic error handling | Done | Division by zero, unmatched `)`, incomplete input, bad characters -> "Error"; `C` clears it |
+
+> Rows 5-8 reflect v0.3. The original v0.1 wording for rows 5-6 was wrong and is
+> corrected in the "Log corrections" note below.
+
+### Scope decisions and deviations (please confirm or veto)
+
+1. **No `eval()`.** The PRD allowed "RPN on the backend", so the engine is
+   tokenize -> shunting-yard (infix to RPN) -> stack evaluation. Safer than `eval`
+   and precedence becomes a property of the operators, not of string order.
+2. **Scientific panel is `√` and `x²` only.** Toggle in the top keypad row.
+   Trig/`log`/`ln` stay deferred per "Out of Scope". `√` is a **prefix operator**:
+   the key inserts `√` and it applies to the value right after it, so `√9` and
+   `√(9)` both work (changed in v0.3; v0.1 inserted `√(`).
+3. **Implicit multiplication added** (`2(` becomes `2*(`, `)3` becomes `)*3`).
+   Needed so mouse-built expressions stay valid. Told you rather than hiding it.
+4. **`^` is accepted from the keyboard** because `x²` produces the `^2` token.
+5. **History click appends the previous answer** to the current expression. This
+   is the "pick an answer from a previous expression" flow you asked for. There is
+   no separate `Ans` key.
+6. **No live result preview while typing** - it was not in the PRD, so it was
+   left out rather than added.
+7. **Styling is plain CSS**, no component library, no dark theme, single column.
+
+### Files
+
+```
+calculator-react/
+  index.html
+  package.json              type: module, scripts: dev / build / preview
+  vite.config.js            127.0.0.1:5173, strictPort
+  src/
+    main.jsx                React entry
+    App.jsx                 state, keyboard handling, memory, history, persistence
+    App.css                 calculator styles
+    index.css               global reset and CSS variables
+    lib/evaluate.js         tokenize -> toShuntingYard -> evaluateRpn -> evaluateExpression
+    lib/input.js            appendToExpression / insertValue / removeLastKey (no React, testable)
+    components/
+      Display.jsx           expression + result + error + memory flag
+      Keypad.jsx            digit / operator / memory / scientific keys
+      HistoryPanel.jsx      collapsible list of last 5 answers
+```
+
+### Storage (actual keys)
+
+- `calculator.history` -> `{"history": [{"id", "expression", "result", "timestamp"}]}`, max 5 entries
+- `calculator.scientific` -> `"true"` / `"false"`
+
+`memory` is in-memory only, so it is lost on reload - matches the Data Storage section.
+
+### Known limitations of v0.1
+
+- `@vitejs/plugin-react` is **not** installed (the npm registry is blocked in this
+  environment, so the installer could not fetch it). Vite's built-in JSX transform
+  is used instead. The app runs normally; the only loss is Fast Refresh, so editing
+  a file causes a full page reload instead of a hot swap.
+- Keyboard covers digits, `. + - * / ^ ( )`, `Enter`/`=`, `Backspace`, `Esc`/`C`.
+  `√` and `x²` are mouse-only for now because they have no natural key.
+- Two operators in a row (`3*+2`) are not auto-corrected; they produce `Error`
+  instead of silently rewriting the expression.
+- No responsive/mobile layout (out of scope for the first version).
+
+### Automated check run
+
+The expression engine was exercised directly in Node before wiring the UI:
+
+- Evaluates correctly: `3+4*2-1` = 10, `2+3*4` = 14, `(2+3)*4` = 20, `-5+2` = -3,
+  `2*-3` = -6, `3--2` = 5, `√(9)` = 3, `√(2+7)*2` = 6, `3^2` = 9, `2^3^2` = 512,
+  `0.1+0.2` = 0.3, `10/4` = 2.5, `2*(-3+5)` = 4, `(-3)^2` = 9
+- Rejects correctly: `10/0`, `1+`, `` (empty), `5%2`, `1.2.3`, `2^`, `5)`, `√`, `√-9`
+- `npx vite build` completes, and every module is served with HTTP 200 by the dev server.
+
+---
+
+## v0.2 — fixes after first hands-on review (2026-11-15)
+
+### Reported by you
+
+> "when there is a square root and then a number without a parenthesis, then there is an error"
+
+That was a real flaw, not a misunderstanding. `√` inserts `√(` and nobody types the
+closing bracket, so `√(9` could only ever produce `Error`. Fixed by **implicitly
+closing unclosed `(`** at evaluation time: `√(9` = 3, `√(9+7` = 4, `2*(3+4` = 14.
+An *extra* `)` is still an error (`5)`), so real mistakes are not hidden.
+
+### Other fixes in the same pass (from the log audit)
+
+1. **`⌫` now removes `√(` as one key.** Previously `√(` left a bare `√` behind,
+   which could only error. `^2` was already handled.
+2. **Inserted values no longer glue digits.** `MR` or a history click while `5` is
+   on screen used to give `512`; it now gives `5*12`. Negative values are wrapped:
+   `(1)` + `-3` becomes `(1)*(-3)`, not `(1)-3` (which silently changed the answer
+   from -3 to -2).
+3. **`x²` right after `=` now works** and squares the previous answer; a negative
+   answer is wrapped first, so `-3` then `x²` gives 9 (`(-3)^2`), not -9.
+4. **No more duplicate history entries** when `Enter` is pressed twice on the same
+   unchanged calculation.
+5. **Rules moved to `src/lib/input.js`** (append a key, insert a whole value,
+   remove a key) so they are plain functions with no React attached and can be
+   tested directly. This also keeps the expression-building logic in one place
+   instead of scattered through the component.
+
+### Log corrections (v0.1 text was inaccurate)
+
+- v0.1 claimed `⌫` kept `√(` atomic. It only handled `^2`. Now true, see fix 1.
+- v0.1 said `M+` stores "the shown value". It actually evaluates the current
+  expression when no answer is displayed yet, e.g. `5+5` then `M+` stores 10.
+- `,` on the keyboard is also accepted as a decimal point (undocumented in v0.1).
+
+### Remaining known limitations (unchanged)
+
+- `@vitejs/plugin-react` still absent: full page reload instead of Fast Refresh.
+- `√` and `x²` are mouse-only (no natural key on a normal keyboard).
+- Two binary operators in a row (`3*+2`) are not auto-corrected; they show `Error`.
+- No mobile/responsive layout; no trig, no `log`/`ln`, no variables.
+
+### Test status after v0.2
+
+`node` check script: 16 evaluation cases, 5 implicit-closing cases, 9 rejection
+cases, 7 key-press cases, 6 inserted-value cases, 4 backspace cases, 2
+insert-then-evaluate cases — **all passing**. `npx vite build` succeeds and the
+dev server serves the updated modules with HTTP 200.
+
+---
+
+## v0.3 — `√` is now a real prefix operator (2026-11-15)
+
+### Reported by you
+
+> "I meant that √9 errors, which is counterintuitive"
+
+Correct, and v0.2 did not address it: v0.2 only let a *forgotten* `)` close
+implicitly. `√9` — no bracket at all — was still an error, because the tokenizer
+required a `(` after `√`. Squareroot is written as a prefix symbol in maths, so it
+should bind to the value that follows, exactly like the minus sign does.
+
+### What changed
+
+1. **`√` is a prefix operator with the highest precedence.** `√9` = 3,
+   `√9+7` = 10 (binds before `+`), `√9+√16` = 7, `-√9` = -3, `√√16` = 2,
+   `2^√9` = 8, `5*√9` = 15, `√(9)` = 3 as before.
+   Parsing `√9^2` gives RPN `9 √ 2 ^`, i.e. `(√9)^2`, the same binding as `√(9)^2`.
+   (The two readings coincide numerically, since `(√x)^n` equals `√(x^n)` for
+   valid inputs, so this case pins parsing rather than a numeric difference.)
+2. **The `√` key now inserts just `√`,** not `√(`. Click `√`, then `9`, then `Enter`
+   -> 3. For a square root of a sum, click `√` then `(`: `√(9+7` still works, with
+   or without the closing bracket.
+3. **`5√9` becomes `5*√9`** (= 15) when built with the mouse, matching written maths.
+   The multiply is inserted by the keypad rule, so the display stays unambiguous.
+4. **Prefix operators now carry precedence properly.** Functions and unary minus are
+   popped from the operator stack both when a higher-level operator arrives and when
+   a `)` closes, so `2*√(9)+1` = 7 and `√((9))` = 3.
+5. **`⌫` change reverted for `√`:** since `√` is one character now, `⌫` removes it
+   normally; only `^2` remains a compound key.
+
+Now rejected, as they should be: `√` alone, `√+`, `√()`, `√)`, and `√-9`
+(square root of a negative number) — each shows `Error`.
+
+### v0.2 note superseded
+
+The v0.2 claim "`⌫` removes `√(` as one key" no longer applies: the key no longer
+inserts `√(`. Implicit closing of an unclosed `(` (v0.2) is unchanged and still
+active: `√(9` = 3, `2*(3+4` = 14, `5)` still an error.
+
+### Test status after v0.3
+
+`node` check script: 13 basic evaluation, 15 square-root-as-prefix, 12 rejection,
+11 key-press, 6 inserted-value, 5 backspace, 4 click-built cases — **all passing**.
+`npx vite build` succeeds; dev server serves every module with HTTP 200.
+
+Still mouse-only for `√`/`x²`, no trig, no variables, no mobile layout.
+
+---
+
+## v0.4 — switched to Mantine for the interface (2026-11-15)
+
+### Decision
+
+Hand-written CSS was replaced by **Mantine 9.8** (`@mantine/core` + `@mantine/hooks`).
+Chosen over shadcn/ui (more setup, Tailwind), MUI (Material look fights a keypad)
+and daisyUI (no accessibility primitives).
+
+### What changed
+
+- `main.jsx` wraps the app in `MantineProvider` with one `createTheme` object:
+  primary colour, default radius, font, and the default button size. Retuning the
+  look is now one file.
+- `Display` is a `Paper` + `Badge` (memory flag) + `Text` (expression and result).
+  The expression keeps `aria-live="polite"` and still wraps instead of truncating.
+- `Keypad` uses `Button` in a `SimpleGrid` of 4 columns for the keypad, and a
+  `SegmentedControl` for Basic/Scientific (proper radio semantics and arrow-key
+  navigation for free). The scientific row opens with `Collapse`. Memory keys are
+  a separate `Group` at 32px height so they don't mimic keypad keys.
+- `HistoryPanel` is a `Paper` with an `UnstyledButton` header, a `Collapse` body and
+  `ScrollArea.Autosize` (capped at 170px) so five entries never push the keypad down.
+- Every glyph-only key now carries an `aria-label` (`÷`, `×`, `−`, `√`, `x²`, `⌫`,
+  `.`, `=`), which the old build did not have.
+- `App.css` shrank to one rule (the expression wrap); `index.css` to a reset.
+
+### Deliberately unchanged
+
+`App.jsx` state and handlers, `lib/evaluate.js` and `lib/input.js` are untouched.
+All behaviour from v0.1-v0.3 (precedence, `√` prefix, memory, history, keyboard
+shortcuts, implicit multiplication, error handling) is the same code as before.
+
+### Verified about the installed version
+
+Mantine **9.8.0** is newer than the v7/v8 docs, so the API was checked against
+`node_modules` rather than assumed. One real difference found: `Collapse` takes
+**`expanded`**, not the older `in` prop — passing `in` would have silently made the
+panels never open.
+
+### Verification
+
+- `npx vite build` succeeds (only benign `"use client"` directive warnings from
+  Mantine's hooks under rolldown).
+- An SSR render smoke test of the real component tree produced 20KB of markup
+  containing the expected `Calculator`, `History`, `M+`, `Basic`, `Scientific`
+  and the `0` key — so the tree mounts, it does not merely compile.
+- All 66 logic checks still pass unchanged.
+- Dev server re-optimised dependencies and serves every module with HTTP 200.
+
+### Cost, stated plainly
+
+The bundle grew: JS 229KB -> 315KB and a 246KB stylesheet, against the previous
+3KB hand-written CSS. For a local university prototype that is acceptable; for a
+public deployment it would be worth importing only the components used.
+
+### Still out of scope
+
+Dark mode and responsive/mobile layout remain deferred. Mantine makes both cheap
+later, but no theme switcher was added and none was asked for.
+
+---
+
+## v0.5 — fixes from the first screenshots (2026-11-15)
+
+Two screenshots were reviewed (571x698 and a 16:9 desktop). Findings and what was
+done about them:
+
+### Fixed
+
+1. **The page and the card were both white.** On the wide screenshot the calculator
+   was a white card on a white field, held together only by a 1px border. The page
+   now uses `--mantine-color-gray-0`, and the whole calculator sits in one `Paper`
+   card (`shadow="sm"`, `radius="lg"`), so it reads as a single raised surface.
+2. **A hole in the keypad.** `0` spanned two columns and `.` one, leaving the fourth
+   cell of the last row empty. `=` is now a **tall key spanning both the `1 2 3` row
+   and the `0 .` row**, which fills the column and gives the primary action the
+   emphasis it was missing.
+3. **The `⌫` key was unreadable.** The U+232B glyph rendered as a stray box-with-X
+   and did not look like a button at all. The key is now labelled **DEL** (the
+   `aria-label` remains "delete last key").
+4. **The display wasted a row on a lone chip.** The "M" memory badge sat on its own
+   line at the top-left, adding height and looking like a disabled control even when
+   memory held a value. It is now plain text on the bottom line, grey when memory is
+   empty and blue when something is stored, sharing that row with the result.
+
+### Noticed but deliberately not changed
+
+- The calculator is still a narrow column with a lot of empty screen around it on
+  16:9. That is normal for a calculator; the card at most 400px wide is intentional.
+- The `√` and `x²` glyphs have slightly different optical sizes; purely cosmetic.
+- The scientific row uses pale-blue buttons like the operators. Grouping it more
+  distinctly would be a design decision worth your call, not a quiet change.
+
+### Verification after v0.5
+
+SSR render of the real tree succeeds; the rendered markup contains the tall-equals
+`grid-row: span 2` and the two-column `0`; all 66 logic checks still pass;
+`vite build` succeeds.
+
+### Still outstanding
+
+No second screenshot has been reviewed after these changes, so the visual result of
+v0.5 itself is unverified by eye.
+
+---
+
+## v0.6 — second screenshot review (2026-11-15)
+
+### Reported by you
+
+> "del is now unreadable as a button unfortunately. please fix and also make the
+> scientific operators row different somehow, yes."
+
+Both were real. Fixes:
+
+1. **`DEL` lost its affordance.** v0.5 put it on the `subtle` variant, which has no
+   background and no border, so it rendered as loose text between `C` and `÷`. It now
+   uses the default variant: same surface and border as the digit keys, so it reads as
+   a button again, while `C` (red) still marks the destructive action.
+2. **The scientific row now has its own colour.** `√`, `x²`, `(`, `)` use the `teal`
+   light variant instead of the same pale blue as `÷ × − +`. Blue stays "arithmetic
+   operator", teal means "scientific tool", and the two families no longer read as one
+   list. Confirmed in rendered output: `--button-bg: var(--mantine-color-teal-light)`.
+
+### Verified
+
+`vite build` succeeds; SSR render with scientific mode forced on confirms the teal
+variables and the default-variant `DEL`; all 66 logic checks still pass. No behaviour
+changed - this was presentation only.
+
+### Still unverified
+
+The appearance of v0.6 after these two adjustments has not been seen yet.
+
+---
+
+## v0.6.1 — third screenshot review (2026-11-15)
+
+The v0.6 screenshots confirmed the intended fixes: the card now sits clearly on the
+grey page, `DEL` has a visible border and reads as a button, the scientific row is
+distinctly teal, the tall `=` closes the keypad with no empty cell, and the `M`
+indicator shares the display's bottom line.
+
+### Fixed from this round
+
+- **The mode switch was ambiguous.** The selected segment was a white pill on grey,
+  which can equally be read as "unpressed" - making it unclear whether `Basic` or
+  `Scientific` was active even though the scientific row was open. The indicator now
+  uses the primary colour (`--sc-color: var(--mantine-color-blue-filled)`), so the
+  active mode is filled blue with auto-contrasted label text, matching the `=` key.
+
+### Seen but not changed (reported to you instead)
+
+- **Memory keys (`M+`, `MR`, `MC`)** are flat grey with no border, so they look
+  slightly less interactive than the bordered keys around them. Making them bordered
+  would make them look like digit keys; leaving them flat keeps them secondary. It is
+  a hierarchy trade-off, not an error.
+- **Empty display** reserves room for a result line that is blank until you press `=`.
+  This keeps the layout from jumping when a result appears, but leaves visible empty
+  space in the initial state.
+- **Operator glyphs** (`÷ × − +`) are lighter than the bold digits. That is the
+  intended hierarchy (digits primary); bolding them would flatten the grid.
+- **History bar** reads as a text row with a small caret; it is clickable but its
+  affordance is subtle.
+
+### Verified
+
+`vite build` succeeds, all 66 logic checks pass, the served module carries the new
+segmented-control colour, and an SSR render succeeds.
+
+Design documentation lives in `docs/DESIGN.md` (DESIGN.md format: colour, typography,
+spacing, radius and component tokens, written against the implemented v0.6 UI).
+
+---
+
+## Requirements change — structured input, "like Desmos" (2026-11-15)
+
+### What was asked
+
+> "I want the calculator to function similarly to Desmos in the sense that for example
+> inputing "/" into it will create a fraction which you can write into the numerator
+> and the denominator, and similar things for the powers"
+
+### What this changes
+
+The product stops being a **text field with a parser** and becomes a **two-dimensional
+expression editor with a tree**. This is not a feature added on top of the current
+implementation; it replaces the input model:
+
+| Area | Before (v0.1–v0.6) | After |
+|---|---|---|
+| Expression | one string, e.g. `(3/4)+2^5` | a tree of number / binary / fraction / power / root / group nodes |
+| `/` key | inserts a `/` character | wraps the current value into a stacked fraction and focuses the denominator |
+| `^` key | inserts a `^` character | creates a raised exponent slot and focuses it |
+| Precedence | computed by a shunting-yard parser | a property of the tree structure |
+| Cursor | caret at the end of a string | a path into the tree (`["left","denominator"]`) |
+| Brackets | typed by the user | inserted by the formatter only when displaying text; optional for grouping on screen |
+| Editing | delete last character | delete character, or delete the structure when its slot is empty |
+
+### Consequences that must be accepted
+
+1. **Most of the current input layer becomes obsolete.** `lib/input.js`
+   (`appendToExpression`, `insertValue`, `removeLastKey`) and the tokenizer in
+   `lib/evaluate.js` were built for strings. `evaluateRpn` survives if the tree is
+   converted to RPN, otherwise it is replaced by a tree walk.
+2. **The 2-hour prototype is no longer representative.** What exists is a working
+   linear calculator (v0.6). Structured input is a rewrite of the editing surface,
+   not a patch: realistically several focused sessions, and the largest single piece
+   of work in the project.
+3. **The "3–5 functions" framing needs restating.** The core is now better described
+   as five *behaviours* — build a node, insert at the cursor, move the cursor, delete,
+   evaluate — rather than five functions.
+4. **`docs/DESIGN.md` is now incomplete.** It has no tokens or components for the
+   fraction rule, the exponent baseline shift, the empty-slot placeholder, or the
+   cursor. It must be extended before the structured UI is styled.
+5. **Accessibility risk.** A tree editor with a movable cursor is far harder to expose
+   to screen readers than a text input. The current plan is `aria-label` per slot plus
+   a spoken summary on focus; this needs verifying, not assuming.
+
+### Open questions — decisions needed before implementation
+
+1. **Depth of parity.** Fractions and powers are named explicitly. Should the first
+   version also make `√` and brackets structured (currently `√` is a prefix operator on
+   the text), or leave those as they are? Making everything structured is more
+   consistent but multiplies the work.
+2. **What `/` does with an existing compound.** With `3+4` under the cursor and `/`
+   pressed, Desmos treats the whole expression as the numerator. Do we do the same, or
+   only wrap the innermost number?
+3. **Operators typed inside a slot.** With the cursor in a denominator, does typing `+`
+   start a sub-expression inside the denominator (`3/(4+1)`), or does it leave the
+   fraction and continue on the base line (`3/4 + 1`)? Desmos does the former; it needs
+   an explicit exit (arrow key or click) to do the latter.
+4. **Empty-slot placeholders.** A faint dashed box (Desmos-like) or nothing until typed
+   into? A visible placeholder makes the "cursor is here" state explicit; nothing keeps
+   the expression clean but hides where typing goes.
+5. **History click behaviour.** Currently clicking a history row inserts its numeric
+   answer. Should it instead restore the whole structure into the editor, so a previous
+   fraction can be re-edited?
+6. **Do we keep a linear-text escape hatch** (paste `(3/4)+2^5` and have it parsed into
+   the tree)? Cheap to leave out, valuable for editing existing answers.
+7. **Scope cut for the deadline.** If the week is short, the honest minimum is
+   **fractions only** (no structured powers), which still delivers the headline
+   behaviour of the request.
+
+---
+
+## v0.7 — structured editor implemented (2026-11-15)
+
+Decisions taken from your answers: **typing continues inside the denominator** until
+you press `→` or click elsewhere, **parity is full** (fractions, powers, roots,
+brackets), and **rendering is LaTeX** (KaTeX).
+
+### What was built
+
+| Piece | File | Notes |
+|---|---|---|
+| Expression tree, cursor, insert/delete/navigate | `src/lib/tree.js` | immutable; every operation returns `{ tree, cursor }` |
+| Tree -> LaTeX with slot and caret markers | `src/lib/latex.js` | uses `\htmlClass` (KaTeX `trust: true`) |
+| Tree -> plain text (history, aria-label) | `src/lib/format.js` | brackets a row only when it contains operators |
+| Numeric evaluation | `src/lib/evaluateTree.js` | walks the tree; row precedence is product-over-sum |
+| Editable surface | `src/components/ExpressionEditor.jsx` | KaTeX render, click mapped back to a cursor position |
+
+Removed: `src/lib/input.js` and `src/lib/evaluate.js`. The string tokenizer and the
+string append helpers have no role in the structured model.
+
+### Behaviour, as agreed
+
+- `/` wraps the value under the cursor into a **fraction** and focuses the empty
+  denominator, so typing continues *inside* the fraction.
+- `→` (or a click outside the fraction) leaves it; only then does `+` apply to the
+  whole fraction. Verified: `3/4` then `+` then `1` gives `3/(4+1)` = 0.6, while
+  `3/4` → `→` → `+` → `1` gives `3/4 + 1` = 1.75.
+- `^` creates a focused empty **exponent**; `x²` creates an exponent pre-filled with 2.
+- `√` creates a **radical** with a focused radicand; `(` creates a **bracket group**
+  and `)` leaves it. All four structures nest.
+- Backspace deletes a character, or the structure when its slot is empty; deleting an
+  empty denominator collapses the fraction back to its numerator rather than losing it.
+- Implicit multiplication works like written maths: `2(3+4)` = 14, `2√9` = 6.
+
+### Rendering
+
+KaTeX renders the whole expression from generated LaTeX (`\frac`, `^{}`, `\sqrt`,
+`\left(\right)`). Each node and each empty slot is wrapped in an `\htmlClass` span,
+which is what lets a click map back to a cursor position; the cursor is a zero-width
+span with a blinking border, and empty slots show a dashed box.
+
+### Verification
+
+- `node` engine suite: **48 checks passing** — construction, evaluation, precedence,
+  nesting (`1/(2/(3/4))` = 0.375, `(1/2)^3` = 0.125), errors, deletion/collapse,
+  memory insertion, LaTeX markers, and a real KaTeX render of the generated LaTeX.
+- `vite build` succeeds; SSR render of the full app produces KaTeX markup containing
+  the active empty slot.
+- Dev server serves every module and `katex.min.css` with HTTP 200.
+
+### Known simplifications (deliberate, not oversights)
+
+1. **The cursor is append-only within a number.** Clicking places the caret before or
+   after a node, not between two digits; Backspace always removes the last character.
+2. **No up/down arrow navigation.** Moving between numerator, denominator, base and
+   exponent is via `←`/`→` in visual order, or by clicking. Desmos also offers up/down;
+   that is not implemented.
+
+   _Superseded by v0.8: up/down navigation is now implemented._
+3. **History stores text and answer, not the tree.** Clicking a row inserts the numeric
+   answer (the earlier behaviour), so a previous fraction is not restored as a structure.
+4. **Clicking is node-level, not character-level.** A click lands before or after a
+   node depending on which half was clicked.
+5. **No linear-paste escape hatch.** Pasting `(3/4)+2^5` is not parsed into a tree.
+
+### Still to do
+
+- `docs/DESIGN.md` does not yet cover the fraction rule, exponent baseline, empty-slot
+  placeholder or cursor. That is the next piece of work, per your plan to talk design.
+
+  _Done: `docs/DESIGN.md` was rewritten for the structured editor (see v0.10)._
+- The screenshots in this log predate the structured editor, so the visual result of
+  v0.7 is unverified by eye.
+
+---
+
+## v0.8 — vertical cursor movement and editor polish (2026-11-15)
+
+### Reported by you
+
+> "up and down arrows are not used to go between the numerator and the denominator and
+> the base and the power"
+
+> "a blue rectangle inside an empty text window, which changes into a blue line the
+> moment you type something"
+
+> "the scroll bar appears even when the expression is short"
+
+### Fixed
+
+1. **Up/down cursor movement.** `moveVertical` in `lib/tree.js`: arrow up moves to
+   the upper row of the structure the cursor is inside (numerator, exponent), arrow down
+   to the lower row (denominator, base). The horizontal position is kept proportionally,
+   so a cursor at the end of a long numerator lands at the end of the denominator.
+   Groups and the top level have no vertical pair, so up/down is a no-op there.
+   Verified: fraction denominator -> up -> numerator -> down -> denominator; power
+   exponent -> down -> base; typing after moving up into an empty numerator fills it.
+2. **The caret reads as a caret.** The focused empty slot no longer draws a filled box:
+   it now renders a single blinking blue line, the same caret used between nodes. Empty
+   but unfocused slots keep a light outline so it is still obvious what will be filled.
+3. **No scrollbar for short expressions.** The surface now measures the rendered
+   expression and steps the font size down (1.9rem -> 0.9rem) until it fits, instead of
+   growing a scrollbar. Only an expression that is still too long at the minimum size
+   scrolls, and the bar is now a thin 6px one.
+4. **History rows restore their text.** Entries saved by the older string version had an
+   `expression` field instead of `text`, which is why only the answers were
+   visible in the panel. The row now falls back across both fields.
+
+### Verification
+
+- Vertical-navigation checks: 12 cases (fraction, power, proportional landing, groups,
+  top level, typing after moving) - passing.
+- The 48-check engine suite still passes; `vite build` succeeds; SSR render confirms
+  the new viewport and active-slot markup.
+
+### Still open
+
+- Very long expressions eventually scroll (with a thin bar) rather than wrap; KaTeX
+  output is a single inline block, so wrapping would need layout work.
+- Results in scientific notation still print as `1.24e-12` rather than typeset
+  powers of ten.
+- `docs/DESIGN.md` still does not cover the structure tokens (fraction rule, caret,
+  slot). That remains the next task, and the screenshots in this log predate v0.8.
+
+---
+
+## v0.9 — scrollbar root cause, typeset results (2026-11-15)
+
+### Reported by you
+
+> "there is still scrolling issue with short expressions that are non-fractions"
+
+> "yes, typeset the notation"
+
+### 1. The scrollbar was a few pixels of overshoot
+
+The v0.8 fitting loop compared `editor.scrollWidth` with the viewport width and only
+shrank when the content was genuinely wider. But the scroll container's
+`overflow-x: auto` reacts to the *painted* extent, which includes a pixel of the
+caret's border and KaTeX's trailing spacing that the measured width does not count.
+So "56" fitted according to the measurement while the browser still saw ~2px of
+overflow and raised a bar that stayed scrolled to the right end.
+
+Fixed by making scrolling **opt-in**: the viewport is `overflow-x: hidden` by
+default, and the component only adds `.is-overflowing` (which enables scrolling)
+when the measured overshoot exceeds 2px. Short expressions can no longer show a bar;
+long ones keep the thin 6px one.
+
+### 2. Scientific notation is typeset
+
+Results outside `1e-6`..`1e9` are rendered through KaTeX as
+`m \times 10^{n}` instead of the language's `1.245e-12`, including mantissa
+rounding roll-over (`9.999999e9` becomes `1 \times 10^{10}`). The result line is
+typeset for all values, so plain answers still read as `= 32.75`.
+
+Verified: `1.24543798869e-12` -> `1.24544 \times 10^{-12}`; `32.75` -> `32.75`;
+`-2.5e-9` -> `-2.5 \times 10^{-9}`; KaTeX output contains the superscript structure.
+
+### Verification
+
+- 7 notation cases passing; 48-check engine suite passing; `vite build` clean;
+  SSR render confirms the viewport starts without `.is-overflowing`.
+- Dev server serves the updated CSS and modules.
+
+### Known limitation of this fix
+
+The overflow decision is measured when the expression changes, not when the window
+is resized. Resizing the window with a long expression on screen can leave the bar
+state stale until the next edit.
+
+---
+
+## v0.9.1 — the empty slot is now literally the caret (2026-11-15)
+
+### Reported by you
+
+> "this is not a line (in the text bar on the first screenshot), or it at least isn't
+> the same as the one on the 2nd screenshot. it however is the same as the one in an
+> empty fraction"
+
+That was accurate and the cause was architectural, not cosmetic: an empty focused
+slot was rendered as a **box** and then restyled into a caret by the CSS rule
+`.dsh-empty.dsh-active`. Two different pieces of markup were pretending to be the
+same cursor, so they could disagree — and in your screenshots they did: the box rule
+from an older stylesheet was still in effect, while the typed caret used the newer
+rule.
+
+Checked before changing anything: KaTeX does keep all classes on one span
+(`enclosing dsh-t0 dsh-empty dsh-active`), and the stylesheet in the repository was
+correct, so this was a stale-stylesheet mismatch rather than a selector bug.
+
+### Fixed
+
+The empty focused slot is no longer styled into a caret — it **is** the caret:
+
+- `lib/latex.js` emits `\htmlClass{dsh-tN dsh-caret}{\,}` for the slot the cursor is
+  in, and `\htmlClass{dsh-tN dsh-empty}{\phantom{0}}` only for empty slots the cursor
+  is *not* in.
+- `App.css` no longer has a `.dsh-empty.dsh-active` rule at all. There is now one
+  caret style, used identically by the empty state, inside fractions, and after typed
+  digits.
+
+So the empty display, an empty denominator and the caret after `5` are the same
+element with the same CSS — they cannot drift apart again.
+
+### Verification
+
+- 7 caret checks: empty root emits a caret and no box; an empty active denominator has
+  no box; an inactive empty exponent still shows the quiet box; KaTeX output carries
+  the caret class through rendering.
+- Engine suite passing (assertion updated to the new contract); `vite build` clean;
+  SSR render confirms the initial state contains a caret and no empty box.
+- Dev server serves the new `latex.js` and a stylesheet without the old rule.
+
+### If it still looks like a box
+
+The screenshots matched the older stylesheet exactly (filled box, absent
+`.expression-viewport` rule), which points at a cached stylesheet in that tab. A hard
+reload (Ctrl+Shift+R) is required to pick up the new CSS; the JS-only changes would
+otherwise arrive without it.
+
+---
+
+## v0.10 — design system updated for typeset maths (2026-11-15)
+
+Documentation only, plus one one-line CSS alignment. No behaviour changed.
+
+### `docs/DESIGN.md` rewritten around the structured editor
+
+| Area | Change |
+|---|---|
+| Overview | Describes the two-dimensional editor; states table now covers caret-at-rest, focused vs unfocused empty slot, fraction, power, radical/brackets, and typeset answers |
+| Typography | Two families documented: **KaTeX_Main** for mathematics (30.4px ceiling, 14.4px floor, 15.2px for the answer) and the system sans for chrome. 13 levels total |
+| Layout | Card width corrected to 420px; display reserves 60px and the answer line 22px; shrink-to-fit rule stated explicitly (shrink first, scroll last) |
+| Shapes | Math shapes are declared the renderer's responsibility: no hand-drawn fraction bars, radicals or absolute-positioned exponents |
+| Components | 32 tokens: added `caret`, `empty-slot`, `expression-viewport`, `expression-editor`, `expression-editor-shrunk`, `result-value`; removed the old text-based `display-expression` / `display-result` |
+| Colours | Prose now names the caret as one of the three legitimate uses of primary blue, and states that mathematics is never tinted |
+| Do's and Don'ts | New rules: never restyle a box into a caret; never fake a fraction with borders; typeset results as m × 10ⁿ; don't shrink below 14.4px |
+
+### The one code change
+
+The unfocused empty slot was outlined with `gray-3` while the design tokens define
+`border` as `gray-4`. The CSS now uses the `border` token, so the slot outline and
+every other hairline in the product are the same grey.
+
+### Verification
+
+Strict validation of `DESIGN.md` with a real YAML parser: 5 blocks, 5 token groups,
+13 typography levels, 32 components, **79 references all resolving**, sections in the
+specified order, no duplicate headings or top-level keys, and every Dimension-typed
+value passing. `vite build` succeeds and the aligned CSS is served.
