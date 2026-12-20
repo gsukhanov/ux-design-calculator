@@ -59,6 +59,13 @@ action only.
 the answer line. The plain number is placed on the clipboard and the action confirms
 with `Copied`. A denied clipboard shows `Copy failed` instead.
 
+**Using constants and advanced structures (added 2026-12-20)**: In Scientific mode the
+user inserts π or e, or builds the cube root of 8 by typing `3`, pressing `ⁿ√` and typing
+`8`. The key wraps the value on its left as the degree and leaves the cursor in the
+radicand; pressed on an empty expression, it focuses the empty degree first. Pressing
+`|x|` inserts a pair of absolute-value bars and focuses their content; the arrow keys
+leave the structure. A constant next to a value is multiplied implicitly (`2π`).
+
 ## Screens and Navigation
 
 ### Option A: Single Page Application (Recommended for 1-2 hour prototype)
@@ -72,7 +79,7 @@ with `Copied`. A denied clipboard shows `Copy failed` instead.
     `Ctrl+Y`)
   - Number buttons (0-9)
   - Operation buttons (+, -, *, /) — `/` builds a fraction and `^` builds an exponent
-  - Scientific functions toggle (√, x², brackets)
+  - Scientific functions toggle (π, e, √, ⁿ√, x², |x|, brackets)
   - Memory buttons (M+, MR, MC)
   - Clear (C) and Delete (DEL) buttons
   - Equals (=) button
@@ -95,6 +102,7 @@ with `Copied`. A denied clipboard shows `Copy failed` instead.
 > **Amended 2026-11-15.** Items 3-6 changed from "build a text string" to
 > "build a structured expression tree". Everything else in this list still holds.
 > **Amended 2026-12-20.** Items 12-15 add the core editing actions merged in PRs #1-#4.
+> Items 16-18 add constants, nth roots and absolute value (PR #6).
 
 ### Core Features (MVP)
 1. **Basic arithmetic**: +, -, *, / with correct precedence, now determined by the
@@ -106,7 +114,8 @@ with `Copied`. A denied clipboard shows `Copy failed` instead.
 4. **Structured power input**: pressing `^` creates an empty raised exponent slot and
    focuses it; the existing `x²` key creates a power whose exponent is already `2`
 5. **Cursor navigation**: arrow keys (and clicking) move the insertion point between
-   the base line, a numerator, a denominator and an exponent, including nested ones
+   the base line, a numerator, a denominator, an exponent, a nth-root degree and a
+   radicand, including nested ones
 6. **Structured editing**: DEL removes the digit under the cursor, or the whole
    structure when its slot is empty (deleting an empty denominator removes the
    fraction rather than leaving a broken one)
@@ -114,7 +123,8 @@ with `Copied`. A denied clipboard shows `Copy failed` instead.
 8. **Clear functionality**: C button clears the whole expression
 9. **Memory storage**: M+ stores current value, MR recalls it
 10. **History**: Simple list of last 5 calculations
-11. **Basic error handling**: Division by zero and empty slots display an error message
+11. **Basic error handling**: Division by zero, empty slots, invalid nth-root degrees and
+    even roots of negative numbers display an error message
 12. **Undo / Redo (added 2026-12-20)**: Undo reverts the last change to the expression
     tree, including clearing it; Redo reapplies an undone change. The history is bounded
     to 100 steps, cursor-only moves are ignored, and a new edit after undo discards the
@@ -128,6 +138,16 @@ with `Copied`. A denied clipboard shows `Copy failed` instead.
 15. **Copy result (added 2026-12-20)**: the result line offers Copy. It writes the plain
     numeric result as text, shows Copied for 1.5 seconds, and shows Copy failed if the
     browser refuses the clipboard.
+16. **Constants (added 2026-12-20)**: π and e are atomic expression nodes, typeset as
+    mathematics, evaluated as `Math.PI` and `Math.E`, and multiplied implicitly when
+    adjacent to another operand (`2π`).
+17. **nth root (added 2026-12-20)**: the `ⁿ√` structure has a degree slot and a radicand
+    slot. A value to its left becomes the degree and typing continues in the radicand;
+    on an empty expression the degree is focused first. Degrees must be positive
+    integers. Odd roots of negative numbers are supported; even roots of negative
+    numbers are rejected.
+18. **Absolute value (added 2026-12-20)**: the `|x|` structure wraps its content in
+    auto-sized bars, focuses the content on insertion and evaluates with `Math.abs`.
 
 ### Interface Elements
 - Editable expression field (fraction rule, raised exponents, sized brackets)
@@ -135,7 +155,7 @@ with `Copied`. A denied clipboard shows `Copy failed` instead.
 - Undo / Redo action row under the display (buttons and keyboard shortcuts)
 - Numeric keypad (0-9)
 - Operation keypad (+, -, *, /), where `/` and `^` build structures
-- Scientific functions panel (toggleable)
+- Scientific functions panel (toggleable, two rows: `π e √ ⁿ√` / `x² |x| ( )`)
 - Memory functions (M+, MR, MC)
 - Clear and delete buttons
 - Equals button
@@ -147,11 +167,15 @@ with `Copied`. A denied clipboard shows `Copy failed` instead.
 > **Amended 2026-11-15.** "Function like Desmos" is read narrowly: two-dimensional
 > **fractions and powers** (plus the existing `√` and brackets). It is not a request
 > for the rest of the Desmos product, which is explicitly excluded below.
+>
+> **Amended 2026-12-20.** Constants (π, e), nth roots and absolute-value bars are now
+> implemented and are no longer deferred. The remaining scope is still a structured
+> calculator, not the Desmos product.
 
 ### Deferred to Future Versions
-- Variable support (x, y, etc.) and constants (π, e)
+- Variable support (x, y, etc.)
 - Advanced scientific functions (log, ln, trigonometry in depth)
-- Further structures: nth root, absolute-value bars, subscripts, summation and product
+- Further structures: subscripts, summation and product
 - Unit conversions
 - Programming mode
 - Export/import functionality
@@ -189,13 +213,19 @@ child rows, and an empty row is an empty slot. A node is one of:
 | Node | Holds | Renders as |
 |---|---|---|
 | `number` | `value` | plain text; `value` may be empty while editing |
+| `constant` | `name` (`pi` or `e`) | π or e |
 | `op` | `op` (`+`, `-`, `*`) | an infix token inside its row |
 | `fraction` | `numerator` row, `denominator` row | stacked, rule between |
 | `power` | `base` row, `exponent` row | exponent raised and smaller |
-| `root` | `radicand` row | radical sign over the radicand |
+| `root` | `radicand` row | square-root sign over the radicand |
+| `nthRoot` | `index` row, `radicand` row | degree at the upper left of the radical; radicand under the bar |
+| `absolute` | `content` row | auto-sized bars around the content |
 | `group` | `content` row | auto-sized brackets |
 
-Every node also carries an internal `id` that is serialized with the stored tree.
+Every node also carries an internal `id` that is serialized with the stored tree. A
+`constant` is an atom, not a special numeric value; `root` remains the square-root
+structure, while `nthRoot` has its own `index` row and never treats an empty degree as
+2. The children of `nthRoot` are navigated in the order `index`, `radicand`.
 
 The cursor is `{ path, index }`: `path` is a list of `{ field, index }` steps into
 child rows, and `index` is the insertion point in the current row. Empty rows (for
@@ -244,6 +274,8 @@ The history collection lives under `calculator.history` as
 - Evaluating the same expression and result twice refreshes the newest entry's `tree`
   instead of adding a duplicate, which also upgrades a legacy entry once it is evaluated
   again.
+- The newer `constant`, `nthRoot` and `absolute` nodes use the same entry envelope, so
+  expressions containing them persist and restore without a storage migration.
 
 ## Technical Solutions
 
@@ -259,7 +291,7 @@ The history collection lives under `calculator.history` as
 
 ### Component Structure
 
-> **Actual layout (v0.14).** The display is an editable expression surface rendered by
+> **Actual layout (v0.15).** The display is an editable expression surface rendered by
 > KaTeX; per-node React components were not needed. The click targets used to move the
 > cursor are generated by `lib/latex.js`.
 
@@ -321,6 +353,22 @@ calculator-react/src/
     `String(result)` to the system clipboard. The label confirms `Copied` for 1.5
     seconds or reports `Copy failed`; a new answer remounts the action so old feedback
     cannot leak. Nothing is persisted.
+14. **Constants are atoms, not digits.** `constant` nodes carry `name` (`pi` or `e`),
+    render through KaTeX and evaluate as `Math.PI` / `Math.E`. They never merge with a
+    neighbouring number; adjacent operands multiply implicitly (`2π`), as roots and
+    groups already do.
+15. **The nth root reuses the wrap-left convention.** If an operand is immediately left
+    of the cursor when `ⁿ√` is pressed, it becomes the degree and the cursor moves to the
+    radicand; on an empty expression the degree slot is focused. Degrees must be
+    positive integers. Odd roots of negative numbers are calculated; even roots of a
+    negative number are an error. `index` and `radicand` are navigated in that order,
+    and up/down moves between them.
+16. **Absolute value is one row with its own delimiters.** The `absolute` node owns a
+    `content` row and renders through KaTeX as `\left|…\right|`; evaluation is
+    `Math.abs`. Empty content is an incomplete expression.
+17. **Scientific keys stay in the existing panel.** In Scientific mode the keypad shows
+    two rows of four: `π e √ ⁿ√` and `x² |x| ( )`. They use the scientific key role and
+    accessible button names; no letter or punctuation shortcuts were added for them.
 
 ## Testing Strategies
 
@@ -386,6 +434,30 @@ calculator-react/src/
   the plain numeric text; confirm the label becomes `Copied` and a new result shows
   `Copy` again; simulate a rejected clipboard and confirm `Copy failed`
 
+### 6. Scientific Extensions (added 2026-12-20)
+- **Constants**: in Scientific mode insert `π` and `e`; confirm the values are
+  approximately 3.14159 and 2.71828. Type `2` then `π` and confirm `2π` evaluates to
+  6.28318530718.
+- **Constants inside structures**: build `|π-3|` and confirm it evaluates to
+  0.14159265359; confirm π and e can be used as bases, degrees and radicands where the
+  expression makes sense.
+- **nth root by wrapping**: type `3`, press `ⁿ√`, type `8`; confirm the degree is 3, the
+  cursor is in the radicand and the result is 2.
+- **nth root from empty**: press `ⁿ√` with an empty expression, confirm the degree slot
+  is focused, type `3`, press `→`, type `8`; confirm the result is 2.
+- **nth root errors**: degrees `0`, `-2`, `1.5` and an empty degree show `Error`; the
+  fourth root of `-16` shows `Error`; the cube root of `-8` evaluates to -2.
+- **nth-root navigation**: move between degree and radicand with left/right and
+  up/down arrows and by clicking; typing goes into the focused slot.
+- **Absolute value**: press `|x|`, type `-5`; confirm `|-5|` is 5. Build `|3-8|` and
+  confirm 5; nest one bar pair inside another; evaluate an empty pair and expect
+  `Error`.
+- **New-node persistence**: evaluate `|π-3|+√[3](8)` = 2.14159265359, confirm the history
+  entry contains constant, nthRoot and absolute nodes, reload the page and restore it.
+  Confirm undo/redo steps across typing in the radicand and clearing the expression.
+- **Scientific layout**: open Scientific mode and confirm two rows in the order
+  `π e √ ⁿ√` / `x² |x| ( )`; switch back to Basic and confirm the panel is hidden.
+
 ## Success Metrics
 
 - Calculator correctly evaluates expressions with correct precedence
@@ -393,7 +465,7 @@ calculator-react/src/
   denominator; pressing `^` produces a real superscript exponent**
 - **Nested fractions and powers can be built, navigated and edited without brackets**
 - Both keyboard and mouse input methods work at every nesting level
-- Basic error handling (division by zero, empty slot) works
+- Basic error handling (division by zero, empty slot, invalid root degree) works
 - History persists across page refresh (up to 5 entries)
 - **Undo/Redo restores or reapplies an expression edit in one step, and cursor moves do
   not consume undo steps**
@@ -401,6 +473,14 @@ calculator-react/src/
   inserted; legacy entries remain usable as answers**
 - **History can be cleared, and the cleared state persists after reload**
 - **A result can be copied to the clipboard with visible success or failure feedback**
+- **π and e produce accurate constants, are typeset as mathematics and participate in
+  implicit multiplication**
+- **An nth root can be built, navigated and edited; valid positive-integer degrees
+  evaluate, odd negative radicands are supported and invalid degrees are rejected**
+- **Absolute-value bars wrap expressions, grow with their content and evaluate
+  correctly**
+- **Expressions containing the new node types survive history persistence, JSON reload,
+  restore and undo/redo**
 - Memory functions work as expected
 - Application loads and runs without crashes
 
@@ -411,8 +491,8 @@ calculator-react/src/
 > **Read this first.** Entries v0.1 – v0.6.1 describe the **linear text**
 > implementation: a single expression string with a parser. The requirements change of
 > 2026-11-15 replaced that input model with a structured tree (fractions and powers as
-> real two-dimensional objects); v0.7 – v0.14 describe that implementation. The PRD
-> sections above describe the current product, v0.14 (documentation sync v0.14.1).
+> real two-dimensional objects); v0.7 – v0.15 describe that implementation. The PRD
+> sections above describe the current product, v0.15 (documentation sync v0.15.1).
 
 ## v0.1 — first working version (2026-11-15)
 
@@ -1258,3 +1338,76 @@ Documentation only; no application code changed.
   headings.
 - The PRD JSON example parses as valid JSON; all code fences are balanced.
 - `git diff` touches only `docs/PRD.md` and `docs/DESIGN.md`.
+
+---
+
+## v0.15 — constants, nth root and absolute value (2026-12-20)
+
+Merged in PR #6 (`feature/scientific-extensions`), with three commits.
+
+### What changed
+
+- **Constants.** Added a `constant` node with `name: 'pi' | 'e'`. It is inserted as an
+  atom (not merged into a neighbouring number), renders as `\pi` / `e` through KaTeX,
+  evaluates with `Math.PI` / `Math.E`, and is multiplied implicitly when adjacent to
+  another operand (`2π`). The Scientific keypad gained `π` and `e`.
+- **nth root.** Added an `nthRoot` structure with `index` and `radicand` rows. Pressing
+  `ⁿ√` with an operand on the left wraps that operand as the degree and focuses the
+  radicand; an empty expression focuses the degree slot first. Degree and radicand are
+  separate click targets; up/down moves between them. Degree is required to be a
+  positive integer; odd roots of negative radicands are calculated and even roots of
+  negative radicands are rejected.
+- **Absolute value.** Added an `absolute` structure with a `content` row, rendered as
+  `\left|…\right|`. It evaluates through `Math.abs`, supports nesting, and its bars size
+  themselves. The key is labelled `|x|`.
+- **Keypad.** Scientific mode now has two rows of four teal keys: `π e √ ⁿ√` and
+  `x² |x| ( )`. Constants and the new structures use the existing tree edit path, so
+  undo/redo, history restoration, persistence and copy-result work without special
+  cases. No letter or punctuation shortcuts were added for the scientific keys.
+
+### Verification
+
+- `npm run build` succeeds.
+- Node checks for the three features: **12** constant assertions, **21** nth-root
+  assertions, **14** absolute-value assertions, plus a **12**-check combined pass
+  covering JSON history round-trip, KaTeX rendering, `|3-8|`, `∛8` and invalid degrees.
+- Headless Chrome pass: enabled Scientific mode, built
+  `|π-3|+∛8 = 2.14159265359`, checked the two-row key order, undo/redo across the new
+  structures, copy result, history restoration, and the `e` key.
+
+---
+
+## v0.15.1 — documentation synced for scientific extensions (2026-12-20)
+
+Documentation only; no application code changed.
+
+### PRD
+
+- Added the constants/nth-root/absolute-value usage scenario, extended the screen
+  inventory, core features, interface elements and scientific-layout description.
+- Removed π, e, nth roots and absolute-value bars from the deferred list; variables and
+  the remaining advanced structures stay deferred.
+- Added `constant`, `nthRoot` and `absolute` to the expression-model table and noted
+  that they need no storage migration. Added decisions, test cases and success metrics
+  for the three features.
+- Logged v0.15 and this v0.15.1 documentation sync.
+
+### Design system
+
+- Added nth-root, absolute-value, constant and Scientific-mode states, plus the
+  two-row scientific key sequence.
+- Documented the scientific panel's two-row grid, its place in the element order and
+  the extended scientific key list.
+- Added a rule that constants and new structures are KaTeX mathematics, not chrome,
+  and updated the typesetting Do's.
+- No new design tokens were needed; the existing scientific key role covers all eight
+  scientific keys.
+
+### Verification
+
+- Strict YAML parsing: 5 token groups, 14 typography levels, 41 components, 24 colour
+  tokens, **96 references all resolving**, expected heading order, no duplicate
+  headings.
+- The PRD JSON example parses as valid JSON; all code fences are balanced.
+- `git diff --check` is clean and the change touches only `docs/PRD.md` and
+  `docs/DESIGN.md`.

@@ -14,8 +14,10 @@ description: >-
 **Product.** A single-screen calculator for long expressions, used by students and
 office workers who alternate between typing and clicking. It is a two-dimensional
 math editor rather than a text field: pressing `/` builds a stacked fraction, `^`
-builds a raised exponent, `√` builds a radical, and brackets are structures you can
-type into. There is no navigation, no accounts and no settings surface.
+builds a raised exponent, `√` and `ⁿ√` build radicals, `|x|` wraps content in
+absolute-value bars, `π` and `e` insert mathematical constants, and brackets are
+structures you can type into. There is no navigation, no accounts and no settings
+surface.
 
 **Personality.** Quiet instrument, not dashboard. The visual weight sits in the typed
 mathematics and the keys, not in the chrome. Surfaces are flat and light; depth appears
@@ -46,13 +48,17 @@ set in a math face.
 | Empty slot, focused | Only a caret — never a filled or outlined box. |
 | Fraction | Numerator above a rule, denominator below; caret sits inside the focused half. |
 | Power | Base at normal height with a smaller exponent raised to the upper right. |
-| Root / brackets | Radical bar over the radicand; brackets that grow with their content. |
+| nth root | A small degree sits at the upper left of the radical and the radicand under the bar; either slot can hold the caret. |
+| Square root / brackets | Radical bar over the radicand; brackets that grow with their content. |
+| Absolute value | Thin bars on both sides grow with their content; the caret sits inside. |
+| Constants | π and e are typeset in mathematics ink on the baseline, as operands rather than as keys. |
+| Scientific mode open | The collapsible panel shows two rows of teal keys: `π e √ ⁿ√` / `x² \|x\| ( )`. Basic hides the panel. |
 | Evaluated | The expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. A small Copy action sits to the right of the answer and briefly becomes `Copied`; a rejected clipboard shows red `Copy failed`. |
 | History open | The header shows the count, the disclosure caret and a red `Clear` action when entries exist. A hint explains that expressions edit and results insert. Rows read expression on the left (grey, plain text) and answer on the right (near-black, semibold), as two separate targets; newest first, five maximum, scrolling inside 170px. A legacy entry without a tree keeps only the result target. |
 | History cleared | The count is 0, the Clear action disappears and the open panel reads `Nothing yet.` |
 
 **Order of elements is fixed:** title → hint → display → edit controls (Undo / Redo) →
-mode switch → memory row → scientific row (collapsible) → keypad → history.
+mode switch → memory row → scientific panel (collapsible, two rows) → keypad → history.
 
 ## Colors
 
@@ -90,8 +96,8 @@ colors:
 - **Primary / blue (`#228BE6`)** — arithmetic. Pale blue fills the operator keys, deep
   blue (`#1864AB`) is their label colour, and saturated blue marks exactly three
   things: the `=` key, the selected mode segment, and the **caret**. Nothing else.
-- **Scientific / teal (`#087F5B`)** — scientific keys only (`√`, `x²`, `(`, `)`). Teal
-  keeps the scientific row from reading as "more operators".
+- **Scientific / teal (`#087F5B`)** — scientific keys only (`π`, `e`, `√`, `ⁿ√`, `x²`,
+  `|x|`, `(`, `)`). Teal keeps the scientific panel from reading as "more operators".
 - **Danger / red (`#C92A2A`)** — destructive and clipboard-failure only. Today that is
   the `C` key, the History `Clear` action and the `Copy failed` state.
 - **Neutrals** — `#F8F9FA` page, `#FFFFFF` card and default keys, `#F1F3F5` quiet fills
@@ -258,6 +264,11 @@ spacing:
   do.
 - **Keypad:** 4-column grid, `10px` gap, keys `48px` tall, `8px` radius. `0` spans two
   columns; `=` spans the last column across the `1 2 3` row and the `0 .` row.
+- **Scientific panel:** the collapsible panel above the main keypad uses the same
+  4-column, `10px`-gap, `48px`-key grid. It has two rows when open — `π e √ ⁿ√` and
+  `x² |x| ( )` — because the constants, the nth root and the modulus extend the
+  scientific toolbox. In Basic it collapses and the card shortens; it never adds a
+  separate surface.
 - **Memory row:** three equal keys, `32px` tall — deliberately shorter, so it reads as
   a secondary strip.
 - **Mode switch:** full width, `4px` inner padding, `14px` label.
@@ -492,7 +503,7 @@ components:
 |---|---|---|---|
 | Default | card white + border | near-black | digits |
 | Operator | pale blue | deep blue | `÷` `×` `−` `+` |
-| Scientific | pale teal | deep teal | `√` `x²` `(` `)` |
+| Scientific | pale teal | deep teal | `π` `e` `√` `ⁿ√` `x²` `\|x\|` `(` `)` |
 | Danger | pale red | deep red | `C` |
 | Primary | solid blue | white | `=` |
 
@@ -502,6 +513,12 @@ Redo form a 30px strip; Copy and Clear are 22px so they sit on the answer line a
 History header without changing those rows' heights. Enabled labels use `text-action`;
 disabled Undo/Redo stay visible with the disabled fill and `action-disabled` ink.
 Primary blue is never used for them.
+
+**Constants and the new structures are mathematics, not keys.** π and e, the nth-root
+degree, the radicand and the absolute-value bars are rendered by KaTeX in math ink; the
+chrome only supplies the teal buttons that insert them. The degree sits in the radical's
+own index position, and the bars size themselves around their content. Never style a
+constant or structure to look like chrome, and never fake any of these shapes with CSS.
 
 **History has two actions per row.** The expression on the left restores the saved
 tree; the result on the right inserts the answer. Both are plain text targets that
@@ -527,7 +544,8 @@ a caret. That rule exists because the two states drifted apart once already.
 ## Do's and Don'ts
 
 - Do let KaTeX typeset every piece of mathematics. Never fake a fraction with borders,
-  a power with absolute positioning, or a radical with a background image.
+  a power with absolute positioning, a radical with a background image, or absolute-value
+  bars with bordered boxes; never position an nth-root degree by hand.
 - Don't restyle the focused empty slot into a caret. Render the caret itself; a second
   style rule that imitates it will eventually disagree with it.
 - Do keep unfocused empty slots quietly outlined (`#CED4DA`, 4px radius) so the user can
@@ -552,6 +570,8 @@ a caret. That rule exists because the two states drifted apart once already.
 - Don't give a new key family a fourth colour: blue = compute, teal = scientific,
   red = destructive or error, grey = chrome.
 - Do keep keypad keys `48px` tall in four columns; muscle memory lives in the layout.
+- Do keep the scientific panel to two rows of four: `π e √ ⁿ√` and `x² |x| ( )`. New
+  scientific keys use the teal scientific role, not a fifth key colour.
 - Don't add shadows to keys, panels or mathematics. One elevation level only.
 - Do use `text-muted-strong` (`#495057`) for text at 12–15px; `text-muted` (`#868E96`)
   measures ≈ 3.3:1 on white and is metadata-only.
