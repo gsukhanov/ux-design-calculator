@@ -43,6 +43,9 @@ export function serialize(tree, cursor) {
       case 'number':
         inner = node.value === '' ? '\\phantom{0}' : node.value
         break
+      case 'constant':
+        inner = node.name === 'pi' ? '\\pi' : node.name === 'e' ? 'e' : '\\text{?}'
+        break
       case 'op':
         inner = node.op === '*' ? '\\cdot' : node.op
         break
@@ -54,6 +57,12 @@ export function serialize(tree, cursor) {
         break
       case 'root':
         inner = `\\sqrt{${child('radicand')}}`
+        break
+      case 'nthRoot':
+        inner = `\\sqrt[${child('index')}]{${child('radicand')}}`
+        break
+      case 'absolute':
+        inner = `\\left|${child('content')}\\right|`
         break
       case 'group':
         inner = `\\left(${child('content')}\\right)`

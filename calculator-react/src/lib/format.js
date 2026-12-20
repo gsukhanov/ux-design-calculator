@@ -40,6 +40,8 @@ function nodeText(node) {
   switch (node.type) {
     case 'number':
       return node.value === '' ? '▢' : node.value
+    case 'constant':
+      return node.name === 'pi' ? 'π' : node.name === 'e' ? 'e' : '?'
     case 'op':
       return node.op
     case 'fraction':
@@ -48,6 +50,10 @@ function nodeText(node) {
       return `${wrapRow(node.base)}^(${wrapRow(node.exponent)})`
     case 'root':
       return `√(${rowText(node.radicand)})`
+    case 'nthRoot':
+      return `√[${rowText(node.index)}](${rowText(node.radicand)})`
+    case 'absolute':
+      return `|${rowText(node.content)}|`
     case 'group':
       return `(${rowText(node.content)})`
     default:

@@ -18,6 +18,7 @@ const nextId = () => `n${(idCounter += 1)}`
 export class TreeError extends Error {}
 
 export const numberNode = (value = '') => ({ id: nextId(), type: 'number', value })
+export const constantNode = (name) => ({ id: nextId(), type: 'constant', name })
 export const opNode = (op) => ({ id: nextId(), type: 'op', op })
 export const fractionNode = (numerator = [], denominator = []) => ({
   id: nextId(),
@@ -32,6 +33,13 @@ export const powerNode = (base = [], exponent = []) => ({
   exponent,
 })
 export const rootNode = (radicand = []) => ({ id: nextId(), type: 'root', radicand })
+export const nthRootNode = (index = [], radicand = []) => ({
+  id: nextId(),
+  type: 'nthRoot',
+  index,
+  radicand,
+})
+export const absoluteNode = (content = []) => ({ id: nextId(), type: 'absolute', content })
 export const groupNode = (content = []) => ({ id: nextId(), type: 'group', content })
 
 // Which child rows a structure has, in visual order.
@@ -39,6 +47,8 @@ export const FIELDS = {
   fraction: ['numerator', 'denominator'],
   power: ['base', 'exponent'],
   root: ['radicand'],
+  nthRoot: ['index', 'radicand'],
+  absolute: ['content'],
   group: ['content'],
 }
 
@@ -119,6 +129,21 @@ export function insertValue(tree, cursor, value) {
   return {
     tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), ...nodes, ...r.slice(cursor.index)]),
     cursor: { ...cursor, index: cursor.index + nodes.length },
+  }
+}
+
+// Constants are atoms like digits, but they never merge with a neighbouring
+// number. Adjacent operands are multiplied implicitly by the evaluator, as they
+// already are for roots and groups ("2pi").
+export function insertConstant(tree, cursor, name) {
+  const node = constantNode(name)
+  return {
+    tree: setRow(tree, cursor.path, (r) => [
+      ...r.slice(0, cursor.index),
+      node,
+      ...r.slice(cursor.index),
+    ]),
+    cursor: { ...cursor, index: cursor.index + 1 },
   }
 }
 
@@ -206,8 +231,42 @@ export function insertRoot(tree, cursor) {
   }
 }
 
+// The nth root has two rows: the degree and the radicand. If there is a value
+// directly to the left, it becomes the degree and typing continues in the
+// radicand, like `/` and `^` do for their first rows. Otherwise the new degree
+// slot is focused first.
+export function insertNthRoot(tree, cursor) {
+  const row = getRow(tree, cursor.path)
+  const previous = row[cursor.index - 1]
+  const canWrap = previous && previous.type !== 'op'
+
+  if (canWrap) {
+    const node = nthRootNode([previous], [])
+    const rootIndex = cursor.index - 1
+    return {
+      tree: setRow(tree, cursor.path, (r) => replaceAt(r, rootIndex, node)),
+      cursor: { path: [...cursor.path, { field: 'radicand', index: rootIndex }], index: 0 },
+    }
+  }
+
+  const node = nthRootNode([], [])
+  return {
+    tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), node, ...r.slice(cursor.index)]),
+    cursor: { path: [...cursor.path, { field: 'index', index: cursor.index }], index: 0 },
+  }
+}
+
 export function insertGroup(tree, cursor) {
   const node = groupNode([])
+  return {
+    tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), node, ...r.slice(cursor.index)]),
+    cursor: { path: [...cursor.path, { field: 'content', index: cursor.index }], index: 0 },
+  }
+}
+
+// Absolute value is a one-row structure, like a group with different delimiters.
+export function insertAbsolute(tree, cursor) {
+  const node = absoluteNode([])
   return {
     tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), node, ...r.slice(cursor.index)]),
     cursor: { path: [...cursor.path, { field: 'content', index: cursor.index }], index: 0 },
@@ -332,6 +391,7 @@ export function moveCursor(tree, cursor, direction) {
 const VERTICAL_PAIRS = {
   fraction: ['numerator', 'denominator'],
   power: ['exponent', 'base'],
+  nthRoot: ['index', 'radicand'],
 }
 
 // Arrow up/down moves between the two rows of the structure the cursor is in:

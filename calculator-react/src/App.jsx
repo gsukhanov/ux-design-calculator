@@ -187,8 +187,20 @@ export default function App() {
         case '^2':
           apply((tree, cursor) => ops.wrapPower(tree, cursor, 2))
           break
+        case 'π':
+          apply((tree, cursor) => ops.insertConstant(tree, cursor, 'pi'))
+          break
+        case 'e':
+          apply((tree, cursor) => ops.insertConstant(tree, cursor, 'e'))
+          break
         case '√':
           apply((tree, cursor) => ops.insertRoot(tree, cursor))
+          break
+        case 'nthRoot':
+          apply((tree, cursor) => ops.insertNthRoot(tree, cursor))
+          break
+        case 'abs':
+          apply((tree, cursor) => ops.insertAbsolute(tree, cursor))
           break
         case '(':
           apply((tree, cursor) => ops.insertGroup(tree, cursor))
