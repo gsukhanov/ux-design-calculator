@@ -87,12 +87,19 @@ export default function App() {
       setError('')
       setHistory((current) => {
         const latest = current[0]
-        if (latest && latest.text === text && latest.result === value) return current
+        if (latest && latest.text === text && latest.result === value) {
+          // Re-evaluating the same expression refreshes its tree, which also
+          // gives entries saved before this version a chance to be restored.
+          return [{ ...latest, tree: editor.tree }, ...current.slice(1)]
+        }
         return [
           {
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             text,
             result: value,
+            // The plain text is for display; the tree is what makes the entry
+            // editable again without losing fractions and exponents.
+            tree: editor.tree,
             timestamp: new Date().toISOString(),
           },
           ...current,
@@ -199,8 +206,18 @@ export default function App() {
   )
 
   const handleHistoryPick = useCallback(
-    (item) => {
-      apply((tree, cursor) => ops.insertValue(tree, cursor, item.result))
+    (item, mode = 'insert') => {
+      if (mode === 'restore') {
+        if (!Array.isArray(item.tree)) return
+        setResult(null)
+        apply(() => ({
+          tree: item.tree,
+          cursor: { path: [], index: item.tree.length },
+        }))
+      } else {
+        setResult(null)
+        apply((tree, cursor) => ops.insertValue(tree, cursor, item.result))
+      }
       setHistoryOpen(false)
     },
     [apply],

@@ -86,3 +86,11 @@
     border-color: transparent;
   }
 }
+
+/* History rows have two separate targets: the expression restores it, the
+   result inserts the value. Underline on hover makes both discoverable without
+   adding two more controls to each row. */
+.history-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
