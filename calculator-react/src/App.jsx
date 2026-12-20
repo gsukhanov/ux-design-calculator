@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Center, Paper, Stack, Text, Title } from '@mantine/core'
+import AuthControls from './components/AuthControls'
 import Display from './components/Display'
 import EditControls from './components/EditControls'
 import Keypad from './components/Keypad'
@@ -8,21 +9,38 @@ import * as ops from './lib/tree.js'
 import { evaluateTree, formatValue } from './lib/evaluateTree.js'
 import { toPlainText } from './lib/format.js'
 import { useUndoableEditor } from './lib/useUndoableEditor.js'
+import { historyKeyForUser, readSessionUser, signOutUser } from './lib/mockAuth.js'
 import './App.css'
 
-const HISTORY_KEY = 'calculator.history'
 const SCIENTIFIC_KEY = 'calculator.scientific'
 const HISTORY_LIMIT = 5
 
-function readStoredHistory() {
+function readStoredHistory(user) {
   try {
-    const raw = window.localStorage.getItem(HISTORY_KEY)
+    const raw = window.localStorage.getItem(historyKeyForUser(user))
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed?.history) ? parsed.history.slice(0, HISTORY_LIMIT) : []
   } catch {
     return []
   }
+}
+
+function writeStoredHistory(user, history) {
+  try {
+    window.localStorage.setItem(historyKeyForUser(user), JSON.stringify({ history }))
+  } catch {
+    // Storage can be full or blocked; the calculator keeps working in memory.
+  }
+}
+
+// Keyboard events that belong to a form field or an open dialog must not reach
+// the calculator shortcuts underneath.
+function shouldIgnoreCalculatorKey(target) {
+  return (
+    target instanceof Element &&
+    Boolean(target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]'))
+  )
 }
 
 function readStoredFlag(key) {
@@ -37,16 +55,29 @@ export default function App() {
   // The tree and the cursor live together so an edit can never leave the two out
   // of step: every operation returns both. The hook adds undo/redo around the same
   // object, so existing operations keep their shape.
-  const { editor, setEditor, undo, redo, canUndo, canRedo } = useUndoableEditor({
+  const { editor, setEditor, undo, redo, reset, canUndo, canRedo } = useUndoableEditor({
     tree: ops.emptyTree(),
     cursor: ops.startCursor(),
   })
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [memory, setMemory] = useState(null)
-  const [history, setHistory] = useState(readStoredHistory)
+  const [session, setSession] = useState(() => {
+    const currentUser = readSessionUser()
+    return { user: currentUser, history: readStoredHistory(currentUser) }
+  })
+  const { user, history } = session
   const [scientific, setScientific] = useState(() => readStoredFlag(SCIENTIFIC_KEY))
   const [historyOpen, setHistoryOpen] = useState(false)
+
+  // Keep the current account and its history in one state object so a switch
+  // cannot render (and persist) one user's history under another user's key.
+  const setHistory = useCallback((updater) => {
+    setSession((current) => ({
+      ...current,
+      history: typeof updater === 'function' ? updater(current.history) : updater,
+    }))
+  }, [])
 
   // A live, non-committing result. Incomplete structures and invalid input have
   // no preview; only Enter turns a value into an answer that is stored and
@@ -76,13 +107,38 @@ export default function App() {
     redo()
   }, [canRedo, redo])
 
+  const resetEditorState = useCallback(() => {
+    reset({ tree: ops.emptyTree(), cursor: ops.startCursor() })
+    setResult(null)
+    setError('')
+    setMemory(null)
+    setHistoryOpen(false)
+  }, [reset])
+
+  const handleAuthenticated = useCallback(
+    (nextUser) => {
+      // Save the history of the current (guest) profile before switching keys.
+      writeStoredHistory(user, history)
+      setSession({ user: nextUser, history: readStoredHistory(nextUser) })
+      setHistoryOpen(false)
+      // The current expression is intentionally preserved when signing in from
+      // guest mode. It is cleared on sign-out, before another profile can use it.
+    },
+    [history, user],
+  )
+
+  const handleSignOut = useCallback(() => {
+    // Persist the account history, drop the session, and leave no expression,
+    // result, memory or undo step for the next guest on this browser.
+    writeStoredHistory(user, history)
+    signOutUser()
+    setSession({ user: null, history: readStoredHistory(null) })
+    resetEditorState()
+  }, [history, resetEditorState, user])
+
   useEffect(() => {
-    try {
-      window.localStorage.setItem(HISTORY_KEY, JSON.stringify({ history }))
-    } catch {
-      // Storage can be full or blocked; the calculator keeps working in memory.
-    }
-  }, [history])
+    writeStoredHistory(user, history)
+  }, [history, user])
 
   useEffect(() => {
     try {
@@ -276,6 +332,7 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event) => {
+      if (shouldIgnoreCalculatorKey(event.target)) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const { key } = event
       const lowerKey = key.toLowerCase()
@@ -325,6 +382,7 @@ export default function App() {
   // their own listener for Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl+Y.
   useEffect(() => {
     const onKeyDown = (event) => {
+      if (shouldIgnoreCalculatorKey(event.target)) return
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return
       const key = event.key.toLowerCase()
 
@@ -346,53 +404,61 @@ export default function App() {
 
   return (
     <Center mih="100vh" p="md">
-      <Paper withBorder shadow="sm" radius="lg" p="md" w="100%" maw={420}>
-        <Stack gap="sm">
-          <Stack gap={2} align="center">
-            <Title order={1} size="h4">
-              Calculator
-            </Title>
-            <Text size="xs" c="dimmed">
-              Type or click. Enter evaluates, arrows move, Esc clears.
-            </Text>
+      <Stack gap="sm" w="100%" maw={420}>
+        <AuthControls
+          user={user}
+          onAuthenticated={handleAuthenticated}
+          onSignOut={handleSignOut}
+        />
+
+        <Paper withBorder shadow="sm" radius="lg" p="md" w="100%">
+          <Stack gap="sm">
+            <Stack gap={2} align="center">
+              <Title order={1} size="h4">
+                Calculator
+              </Title>
+              <Text size="xs" c="dimmed">
+                Type or click. Enter evaluates, arrows move, Esc clears.
+              </Text>
+            </Stack>
+
+            <Display
+              tree={editor.tree}
+              cursor={editor.cursor}
+              onPlaceCursor={placeCursor}
+              label={label}
+              result={result}
+              preview={preview}
+              error={error}
+              memorySet={memory !== null}
+            />
+
+            <EditControls
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+            />
+
+            <Keypad
+              onKey={handleKey}
+              onEquals={handleEvaluate}
+              onClear={clearAll}
+              onBackspace={handleBackspace}
+              onToggleScientific={() => setScientific((value) => !value)}
+              scientific={scientific}
+            />
+
+            <HistoryPanel
+              open={historyOpen}
+              items={history}
+              onToggle={() => setHistoryOpen((value) => !value)}
+              onPick={handleHistoryPick}
+              onClear={handleClearHistory}
+            />
           </Stack>
-
-          <Display
-            tree={editor.tree}
-            cursor={editor.cursor}
-            onPlaceCursor={placeCursor}
-            label={label}
-            result={result}
-            preview={preview}
-            error={error}
-            memorySet={memory !== null}
-          />
-
-          <EditControls
-            canUndo={canUndo}
-            canRedo={canRedo}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-          />
-
-          <Keypad
-            onKey={handleKey}
-            onEquals={handleEvaluate}
-            onClear={clearAll}
-            onBackspace={handleBackspace}
-            onToggleScientific={() => setScientific((value) => !value)}
-            scientific={scientific}
-          />
-
-          <HistoryPanel
-            open={historyOpen}
-            items={history}
-            onToggle={() => setHistoryOpen((value) => !value)}
-            onPick={handleHistoryPick}
-            onClear={handleClearHistory}
-          />
-        </Stack>
-      </Paper>
+        </Paper>
+      </Stack>
     </Center>
   )
 }

@@ -16,15 +16,16 @@ office workers who alternate between typing and clicking. It is a two-dimensiona
 math editor rather than a text field: pressing `/` builds a stacked fraction, `^` and
 `xⁿ` build raised exponents, `√` and `ⁿ√` build radicals, `|x|` wraps content in
 absolute-value bars, `π` and `e` insert mathematical constants, and brackets are
-structures you can type into. There is no navigation, no accounts and no settings
-surface.
+structures you can type into. There is no navigation and no settings surface. Local
+demo accounts are optional profiles accessed from a quiet bar above the card; signing in
+only switches the local history, and the calculator itself never requires an account.
 
 **Personality.** Quiet instrument, not dashboard. The visual weight sits in the typed
 mathematics and the keys, not in the chrome. Surfaces are flat and light; depth appears
-only at the card boundary. Colour is functional: every hue encodes a key family, so the
-keypad can be scanned without reading labels. Editing is forgiving: the last expression
-edits can be undone, a saved expression can be restored for further editing, a result
-can be copied, and history can be cleared.
+at the card boundary and, temporarily, in the account dialog. Colour is functional:
+every hue encodes a key family, so the keypad can be scanned without reading labels.
+Editing is forgiving: the last expression edits can be undone, a saved expression can be
+restored for further editing, a result can be copied, and history can be cleared.
 
 **Two visual languages, on purpose.**
 
@@ -42,7 +43,8 @@ set in a math face.
 
 | State | What is on screen |
 |---|---|
-| Empty | Centred white card on a light grey page. Title and hint. The display is blank except for a blinking blue caret at the right edge and a faint `M` bottom-left. Undo and Redo sit below it, both disabled. Mode switch on **Basic**. Memory row, keypad, `History 0` with no Clear action. |
+| Empty | Centred white card on a light grey page. Above it, the account bar offers `Sign in` at the right. Title and hint. The display is blank except for a blinking blue caret at the right edge and a faint `M` bottom-left. Undo and Redo sit below it, both disabled. Mode switch on **Basic**. Memory row, keypad, `History 0` with no Clear action. |
+| Signed in | The account bar reads `Signed in as <name>` and offers a quiet `Sign out` action. The card is unchanged, but History loads that profile's saved entries. |
 | Typing a number | Digits collect to the left of the caret; the caret is a thin 2px blue line. |
 | Live preview | With a complete valid expression and no committed answer, the answer line shows a muted `≈` and the provisional value. It has no Copy action and adds no history row. |
 | Empty slot, not focused | A quiet outlined box the width of one digit (e.g. a denominator you have stepped out of). |
@@ -57,9 +59,11 @@ set in a math face.
 | Evaluated | After Enter, the expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. A small Copy action sits to the right of the answer and briefly becomes `Copied`; a rejected clipboard shows red `Copy failed`. Editing returns to the live preview. |
 | History open | The header shows the count, the disclosure caret and a red `Clear` action when entries exist. A hint explains that expressions edit and results insert. Rows read expression on the left (grey, plain text) and answer on the right (near-black, semibold), as two separate targets; newest first, five maximum, scrolling inside 170px. A legacy entry without a tree keeps only the result target. |
 | History cleared | The count is 0, the Clear action disappears and the open panel reads `Nothing yet.` |
+| Auth dialog | A centered white modal over a dimmed page, titled **Account**, with a **Sign in / Create account** segmented control, username and password fields (plus confirmation when registering), one filled primary submit, an error line when needed and a quiet `Continue without an account` action. |
 
-**Order of elements is fixed:** title → hint → display → edit controls (Undo / Redo) →
-mode switch → memory row → scientific panel (collapsible, three rows) → keypad → history.
+**Order of elements is fixed:** account bar above the card → title → hint → display →
+edit controls (Undo / Redo) → mode switch → memory row → scientific panel (collapsible,
+three rows) → keypad → history.
 
 ## Colors
 
@@ -94,18 +98,19 @@ colors:
   focus-ring: "#228BE6"
 ```
 
-- **Primary / blue (`#228BE6`)** — arithmetic. Pale blue fills the operator keys, deep
-  blue (`#1864AB`) is their label colour, and saturated blue marks exactly three
-  things: the `=` key, the selected mode segment, and the **caret**. Nothing else.
+- **Primary / blue (`#228BE6`)** — primary actions. Pale blue fills the operator keys,
+  deep blue (`#1864AB`) is their label colour, and saturated blue is reserved for the
+  `=` key, the selected mode segment (on the card or in the auth dialog), the **caret**
+  and the filled primary submit of the auth dialog. Nothing else.
 - **Scientific / teal (`#087F5B`)** — scientific keys only (`π`, `e`, `√`, `ⁿ√`, `x²`,
   `xⁿ`, `|x|`, `(`, `)`). Teal keeps the scientific panel from reading as "more
   operators".
 - **Danger / red (`#C92A2A`)** — destructive and clipboard-failure only. Today that is
   the `C` key, the History `Clear` action and the `Copy failed` state.
-- **Neutrals** — `#F8F9FA` page, `#FFFFFF` card and default keys, `#F1F3F5` quiet fills
-  (memory keys, switch track, count badge), `#E9ECEF` the hover and disabled fills of
-  secondary actions, `#CED4DA` every 1px border and the outline of an unfocused empty
-  slot.
+- **Neutrals** — `#F8F9FA` page, `#FFFFFF` card, dialog and default keys, `#F1F3F5`
+  quiet fills (memory keys, guest `Sign in`, switch track, count badge), `#E9ECEF` the
+  hover and disabled fills of secondary actions, `#CED4DA` every 1px border and the
+  outline of an unfocused empty slot.
 - **Mathematics ink** is `#000000` (`text-primary`). Math is never tinted: structure
   and readability come from layout, not colour.
 - **Text** — near-black for anything you must read; `#868E96` for secondary information;
@@ -237,12 +242,16 @@ typography:
 - **Secondary actions** (`Undo`, `Redo`, `Copy`, `Clear`) use the 12px `action-label`
   level at weight 500. They are text actions, not keys, so they never use the 18px key
   label.
+- **Account chrome** uses the same system sans: the account bar is 12px text, and the
+  auth form uses Mantine's standard label, input and button typography. It never uses
+  the mathematics face.
 - **12px is the floor** for chrome; it is used for metadata and secondary action
   labels, never for keys or primary actions.
 
 ## Layout
 
-A single centred column: one card, one reading direction, vertical rhythm only.
+A single centred column: an account bar above one card, one reading direction, vertical
+rhythm only.
 
 ```yaml
 spacing:
@@ -256,7 +265,13 @@ spacing:
 
 - **Page:** full viewport height, centred both axes, `16px` padding. Background
   `#F8F9FA`.
+- **Account bar:** right-aligned strip above the card in the same **420px** column,
+  `30px` tall. A guest sees a light-grey `Sign in` action; a signed-in user sees a 12px
+  account label and a quiet `Sign out` action. The bar is optional chrome, not a screen.
 - **Card:** max width **420px**, width 100%, padding `16px`, radius `16px`.
+- **Auth dialog:** a temporary centered Mantine modal above a dimmed scrim. It overlays
+  the card and account bar but does not participate in the vertical rhythm; closing it
+  returns to the same card state. It has its own compact form layout.
 - **Vertical rhythm:** `12px` between major blocks.
 - **Display:** the expression area reserves `60px` minimum height so the card does not
   jump when a fraction or power grows; the expression is right-aligned and wraps onto
@@ -289,13 +304,17 @@ spacing:
 
 ## Elevation & Depth
 
-Depth is used **once**: the card floats above the page. Everything inside is flat and
+Depth has two uses: the card is the permanent layer above the page, and the auth dialog
+is a temporary layer above the scrim while it is open. Everything else is flat and
 separated by 1px borders and colour, never by shadow.
 
 - **Page** — flat `#F8F9FA`.
 - **Card** — `#FFFFFF`, `1px solid #CED4DA`, radius `16px`, shadow
   `0 1px 3px rgb(0 0 0 / 0.05), 0 10px 15px -5px rgb(0 0 0 / 0.05), 0 7px 7px -5px rgb(0 0 0 / 0.04)`.
-  This is the only shadow in the product.
+  This is the only permanent shadow in the product.
+- **Auth dialog** — a temporary Mantine modal with its own surface and shadow above a
+  dimmed scrim. It is the only overlay in the product; closing it removes both the scrim
+  and the layer.
 - **Keys and panels** — 1px border on white, or a flat tinted fill (blue, teal, red)
   with no border and no shadow. Hover shifts the fill one step; pressed applies a 1px
   downward translate.
@@ -319,7 +338,8 @@ rounded:
 ```
 
 - **Card:** `lg` (16px) — the only large radius.
-- **Keys, display panel, history panel, mode switch:** `md` (8px).
+- **Keys, display panel, history panel, mode switch, auth dialog and its controls:**
+  `md` (8px).
 - **History rows:** `sm` (4px).
 - **Unfocused empty slot:** `sm` (4px) — small enough to read as a placeholder, not a key.
 - **Count badge:** `full` — a `16px` pill.
@@ -521,6 +541,14 @@ History header without changing those rows' heights. Enabled labels use `text-ac
 disabled Undo/Redo stay visible with the disabled fill and `action-disabled` ink.
 Primary blue is never used for them.
 
+**Accounts are optional chrome above the card.** The account bar is right-aligned and
+`30px` tall; guest state shows a light-grey `Sign in` action, signed-in state shows a
+`Signed in as <name>` label and a quiet `Sign out` action. The auth dialog is a separate
+Mantine modal surface above a dimmed scrim: a `Sign in / Create account` segmented
+switch, standard form fields, one filled blue submit and a quiet `Continue without an
+account` action. It is the only modal, and the calculator stays usable without an
+account.
+
 **Constants and the new structures are mathematics, not keys.** π and e, the nth-root
 degree, the radicand and the absolute-value bars are rendered by KaTeX in math ink; the
 chrome only supplies the teal buttons that insert them. The degree sits in the radical's
@@ -563,8 +591,8 @@ a caret. That rule exists because the two states drifted apart once already.
   style rule that imitates it will eventually disagree with it.
 - Do keep unfocused empty slots quietly outlined (`#CED4DA`, 4px radius) so the user can
   see what is still to be filled.
-- Don't tint mathematics. Ink is `#000000`; blue belongs to keys, the caret and the
-  selected mode.
+- Don't tint mathematics. Ink is `#000000`; blue belongs to primary actions, the caret
+  and the selected mode.
 - Do keep the expression right-aligned so it follows the keypad's right edge.
 - Don't shrink the expression below `14.4px`; below that, scroll (thin 6px bar) rather
   than make it unreadable.
@@ -574,7 +602,18 @@ a caret. That rule exists because the two states drifted apart once already.
   answer may show Copy or enter History; a preview is never persisted or copied.
 - Don't show `Error` while the user is still typing; an incomplete expression simply has
   no preview, and `Error` waits for Enter.
-- Do keep exactly one filled primary button per screen — today that is `=`.
+- Do keep at most one filled primary action per active surface: `=` on the calculator
+  card and the submit inside the auth dialog. The dialog's scrim separates the two.
+- Do keep accounts optional: the calculator and guest history work without signing in,
+  and signing in only switches the history profile.
+- Do keep the account bar above the card and the auth form in one temporary dialog. Do
+  not turn sign-in into a navigation step or a gate in front of the calculator.
+- Do clear the expression, result, memory and undo history on sign-out; a new profile
+  must not inherit the previous profile's work.
+- Don't present the local mock accounts as secure authentication; the account data
+  remains in browser storage and the product says so.
+- Don't let calculator shortcuts fire while the auth dialog or one of its form fields
+  has focus.
 - Do keep secondary actions (Undo/Redo, Copy, Clear) as quiet text actions, outside the
   keypad and without the primary blue fill. Disabled Undo/Redo stay visible so the
   affordance is discoverable.
@@ -591,7 +630,8 @@ a caret. That rule exists because the two states drifted apart once already.
 - Do keep the scientific panel to three rows of three: `π √ x²` / `e ⁿ√ xⁿ` /
   `|x| ( )`. The extra width per key is deliberate so all nine keys stay `48px` tall and
   in the teal scientific role; don't shrink the keys to force a fourth column.
-- Don't add shadows to keys, panels or mathematics. One elevation level only.
+- Don't add shadows to keys, panels or mathematics. The card and the temporary auth
+  dialog are the only elevated surfaces.
 - Do use `text-muted-strong` (`#495057`) for text at 12–15px; `text-muted` (`#868E96`)
   measures ≈ 3.3:1 on white and is metadata-only.
 - Don't introduce an icon set. Glyphs come from the system and math fonts; where a glyph

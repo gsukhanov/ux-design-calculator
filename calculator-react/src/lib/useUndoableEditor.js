@@ -53,6 +53,9 @@ export function editorHistoryReducer(state, action) {
       }
     }
 
+    case 'reset':
+      return createState(action.editor)
+
     default:
       return state
   }
@@ -64,12 +67,14 @@ export function useUndoableEditor(initialEditor) {
   const setEditor = useCallback((updater) => dispatch({ type: 'set', updater }), [])
   const undo = useCallback(() => dispatch({ type: 'undo' }), [])
   const redo = useCallback(() => dispatch({ type: 'redo' }), [])
+  const reset = useCallback((editor) => dispatch({ type: 'reset', editor }), [])
 
   return {
     editor: state.editor,
     setEditor,
     undo,
     redo,
+    reset,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
   }

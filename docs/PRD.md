@@ -75,12 +75,24 @@ leave the structure. A constant next to a value is multiplied implicitly (`2π`)
 `xⁿ` key mirrors `^` by inserting an empty exponent for an arbitrary power, while `x²`
 remains the one-click square. Typing `E` inserts e from the keyboard.
 
+**Signing in on this device (added 2026-12-20)**: The calculator works without an
+account. A small account bar above the card offers Sign in. On a fresh browser the
+modal opens in Create account mode; the user registers a local demo profile and the
+session survives reloads. While signed in, the History panel shows that profile's own
+entries. Signing in from guest mode keeps the current expression on screen; signing out
+saves the profile's history, removes the session and clears the expression, result,
+memory and undo stack before guest mode returns. Guest history stays under its own key
+and is not copied automatically into an account.
+
 ## Screens and Navigation
 
 ### Option A: Single Page Application (Recommended for 1-2 hour prototype)
 - **Calculator Screen**: Main interface with display and buttons
 - **No navigation needed** - everything on one page
 - **Elements**: 
+  - Account bar above the card: `Sign in` when guest, `Signed in as <name>` and
+    `Sign out` when a local demo account is active
+  - Account modal: sign in / create account form with local demo accounts
   - Editable expression field (the expression is built in place, not typed as a plain
     string: fractions stack, exponents rise, brackets size themselves)
   - Result line below the expression: live preview (`≈`) while editing, committed
@@ -113,7 +125,7 @@ remains the one-click square. Typing `E` inserts e from the keyboard.
 > "build a structured expression tree". Everything else in this list still holds.
 > **Amended 2026-12-20.** Items 12-15 add the core editing actions merged in PRs #1-#4.
 > Items 16-18 add constants, nth roots and absolute value (PR #6). Item 19 adds the live
-> result preview.
+> result preview. Item 20 adds local mock accounts and per-account history.
 
 ### Core Features (MVP)
 1. **Basic arithmetic**: +, -, *, / with correct precedence, now determined by the
@@ -166,8 +178,14 @@ remains the one-click square. Typing `E` inserts e from the keyboard.
     history entry, no Copy action and no committed result. Enter commits the calculation
     as `= result`; editing or recalling memory returns to the preview. Invalid or
     incomplete input has no preview and shows `Error` only after Enter.
+20. **Mock accounts and per-account history (added 2026-12-20)**: the account bar above
+    the card offers local-only registration and sign-in. Accounts, the active session
+    and history are stored in `localStorage`; each account has its own history key.
+    Signing out clears the expression, result, memory and undo stack before guest mode
+    returns. This is a course prototype, not real access control.
 
 ### Interface Elements
+- Account bar above the card and an account modal for sign-in / account creation
 - Editable expression field (fraction rule, raised exponents, sized brackets)
 - Result line below the expression: live preview (`≈`) while editing, committed result
   (`=`) with Copy after Enter
@@ -201,7 +219,8 @@ remains the one-click square. Typing `E` inserts e from the keyboard.
 - Export/import functionality
 - Dark/light theme fully styled
 - Responsive mobile design
-- User accounts or persistence beyond local storage
+- Accounts that sync history or settings across devices (local mock accounts are now
+  in scope)
 
 ### Not Included
 - Graphing, plotting, tables of values
@@ -218,10 +237,15 @@ remains the one-click square. Typing `E` inserts e from the keyboard.
 - **Current expression**: React state (in-memory), held as an expression **tree** plus
   a cursor. The undo/redo stack is also in memory (up to 100 changes) and is lost on
   reload.
-- **Calculation history**: localStorage (persists across sessions, last 5 entries). Each
-  entry keeps the plain text, the numeric result and the structured **tree**; the tree
-  is what makes restoring an expression possible.
-- **Memory value**: React state (in-memory, lost on page refresh)
+- **Calculation history**: localStorage (persists across sessions, last 5 entries per
+  profile). Each entry keeps the plain text, the numeric result and the structured
+  **tree**; the tree is what makes restoring an expression possible. Guests use
+  `calculator.history`; each mock account uses `calculator.history.<userId>`.
+- **Mock accounts and session**: localStorage. Accounts live under `calculator.users`
+  and the active account id under `calculator.session`. Passwords are stored as salted
+  PBKDF2-SHA-256 hashes, never as plain text. These are local-only demo accounts, not a
+  real authentication boundary.
+- **Memory value**: React state (in-memory, lost on page refresh; cleared on sign-out)
 - **Scientific mode toggle**: localStorage (remembers user preference)
 - **Live preview**: derived from the current expression tree in memory on every edit;
   never persisted, never added to history and never offered for copying
@@ -257,8 +281,9 @@ evaluator rather than by parser token order.
 
 ### Data Structure (localStorage)
 
-The history collection lives under `calculator.history` as
-`{"history": [ ... ]}`. The entry shape after v0.12 is:
+The guest history collection lives under `calculator.history`; each signed-in mock
+account uses `calculator.history.<userId>`. Both use the same
+`{"history": [ ... ]}` envelope. The entry shape after v0.12 is:
 
 ```json
 {
@@ -299,6 +324,39 @@ The history collection lives under `calculator.history` as
 - The newer `constant`, `nthRoot` and `absolute` nodes use the same entry envelope, so
   expressions containing them persist and restore without a storage migration.
 
+#### Mock account records (added 2026-12-20)
+
+Local demo accounts live under `calculator.users`; the active account id is stored as a
+plain string under `calculator.session`. A user record has this shape:
+
+```json
+{
+  "users": [
+    {
+      "id": "6c0f38b7-4a7b-4c9e-8a34-0a6d2f13d1e2",
+      "username": "Alice",
+      "salt": "5a3c1f7e9b2d4c6a8e0f1b3d5c7a9e2f",
+      "hash": "b1e4d2c3a5968778695a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e",
+      "iterations": 100000,
+      "createdAt": "2026-12-20T18:00:00.000Z"
+    }
+  ]
+}
+```
+
+- Passwords are stored as PBKDF2-SHA-256 hashes with a random 16-byte salt and
+  100,000 iterations; plain-text passwords are never saved.
+- Accounts, the active session and each account's history are local to this browser
+  profile and origin. They are removed when site data is cleared and do not sync
+  between devices.
+- This is a mock: anyone with access to the browser storage can inspect or alter it.
+  It is not an authentication boundary for real user data.
+- Signing out removes the session key and leaves the account's history intact. A
+  forgotten password has no recovery flow; deleting the site data removes the account.
+- The current expression and undo stack are cleared on sign-out. Signing in from guest
+  mode keeps the current expression on screen, but guest history is not copied into the
+  account.
+
 ## Technical Solutions
 
 ### Frontend
@@ -309,25 +367,28 @@ The history collection lives under `calculator.history` as
 - **State Management**: React `useState` for local UI state, plus a `useReducer`-backed
   custom hook for the undo/redo stack; no external state library
 - **Routing**: Not needed for single-page app
-- **Storage**: browser localStorage API for history persistence
+- **Storage**: browser localStorage API for history, mock accounts and the local
+  session; Web Crypto (PBKDF2) for password hashing
 
 ### Component Structure
 
-> **Actual layout (v0.16).** The display is an editable expression surface rendered by
+> **Actual layout (v0.17).** The display is an editable expression surface rendered by
 > KaTeX; per-node React components were not needed. The click targets used to move the
 > cursor are generated by `lib/latex.js`.
 
 ```
 calculator-react/src/
-  App.jsx                  expression state, keyboard, memory, history, undo wiring
+  App.jsx                  expression/account state, keyboard, memory, history, undo
   main.jsx                 React entry and Mantine theme
   components/
+    AuthControls.jsx       account bar and sign-in / registration modal
     Display.jsx            result line, memory flag, Copy action
     EditControls.jsx       Undo / Redo actions under the display
     ExpressionEditor.jsx   KaTeX surface, click-to-cursor, shrink-to-fit
     Keypad.jsx             digits, operators, memory keys, mode switch
     HistoryPanel.jsx       header, Clear, hint, expression/result targets
   lib/
+    mockAuth.js            local accounts, PBKDF2 hashing, session and history keys
     tree.js                nodes, cursor, insertion, deletion, navigation
     latex.js               tree -> KaTeX with slot and caret markers
     evaluateTree.js        numeric evaluation of a tree
@@ -403,6 +464,17 @@ calculator-react/src/
     precedence. Preview never writes to history or the clipboard. Any tree edit clears
     the committed result and returns to preview, including `MR`; error text appears only
     after Enter.
+19. **Accounts are local mock profiles, not a security boundary.** `mockAuth.js` stores
+    accounts under `calculator.users`, hashing passwords with PBKDF2-SHA-256 and a
+    random salt, and keeps the active account id under `calculator.session`. The account
+    and its history are held in one React state object and persisted under
+    `calculator.history.<userId>`, so an account switch cannot render one profile's
+    entries under another profile's key. Guest mode keeps `calculator.history`.
+    Signing in from guest mode keeps the current expression and history panel switches
+    to the account; signing out clears the expression, result, memory, error and undo /
+    redo stacks before loading guest history. Keyboard shortcuts are ignored while focus
+    is inside the auth dialog or a form control. The modal is a local demo with no
+    server, password recovery or cross-device sync.
 
 ## Testing Strategies
 
@@ -514,6 +586,33 @@ calculator-react/src/
 - **Preview is ephemeral**: preview never adds a history entry, never shows Copy and is
   not written to localStorage.
 
+### 8. Mock Authentication and Per-Account History (added 2026-12-20)
+- **Guest entry**: a fresh browser shows `Sign in` above the card and opens the modal
+  with **Create account** selected; **Continue without an account** closes it.
+- **Registration and persistence**: create an account, confirm `calculator.users`
+  contains a salted hash rather than the plain password, `calculator.session` points at
+  the account, and the account bar shows the username. Reload and confirm the session
+  and that account's history are still there.
+- **Per-account history**: as Alice evaluate `2+3`; confirm `calculator.history.<aliceId>`
+  has one entry while guest history is separate. Sign out, register Bob and confirm his
+  history is empty; evaluate another expression as Bob and confirm his key has one entry
+  while Alice's still has one.
+- **Account isolation**: sign out Bob, create a guest calculation, then sign in as Alice;
+  confirm only Alice's history returns. Guest history must not be copied into an account,
+  and Bob must not see Alice's record.
+- **Sign-out cleanup**: type an expression as a signed-in user, sign out, and confirm the
+  expression, result, memory and undo/redo stacks are cleared; Ctrl+Z must not bring the
+  previous account's expression back.
+- **Auth errors**: wrong password shows `Incorrect username or password.` and keeps the
+  dialog open; duplicate usernames and too-short passwords are rejected with a clear
+  message.
+- **Keyboard isolation**: while the auth dialog is open, typing in the username/password
+  fields and pressing Ctrl+Z must not change the calculator expression or history; Escape
+  may close the dialog but must not clear the calculator.
+- **Limitations**: reloading keeps the session, but clearing site data removes accounts,
+  session and histories. Accounts do not sync between devices; the prototype has no
+  server and no password recovery.
+
 ## Success Metrics
 
 - Calculator correctly evaluates expressions with correct precedence
@@ -536,6 +635,13 @@ calculator-react/src/
 - **A valid expression shows a live ≈ preview while typing without adding history or a
   Copy action; Enter commits it as = and editing returns to preview**
 - **Incomplete or invalid input shows no live error; Error appears only after Enter**
+- **A guest can register or sign in with a local mock account; the account bar reflects
+  the active profile and the session survives reload**
+- **Each account has its own history key; a guest or second account cannot see the
+  first account's records, and sign-out clears expression, result, memory and undo
+  history**
+- **A local demo account can be created without a server; passwords are stored hashed
+  and there is a documented limitation that this is not real access control**
 - **An nth root can be built, navigated and edited; valid positive-integer degrees
   evaluate, odd negative radicands are supported and invalid degrees are rejected**
 - **Absolute-value bars wrap expressions, grow with their content and evaluate
@@ -552,8 +658,8 @@ calculator-react/src/
 > **Read this first.** Entries v0.1 – v0.6.1 describe the **linear text**
 > implementation: a single expression string with a parser. The requirements change of
 > 2026-11-15 replaced that input model with a structured tree (fractions and powers as
-> real two-dimensional objects); v0.7 – v0.16 describe that implementation. The PRD
-> sections above describe the current product, v0.16.
+> real two-dimensional objects); v0.7 – v0.17 describe that implementation. The PRD
+> sections above describe the current product, v0.17.
 
 ## v0.1 — first working version (2026-11-15)
 
@@ -1537,3 +1643,48 @@ button for a general power, and e could not be typed from the keyboard.
 - Additional browser checks covered division by zero (no preview, then `Error` on
   Enter), memory recall returning to preview, and `|π-3|+∛8` previewing
   `≈ 2.14159265359` before Enter.
+
+---
+
+## v0.17 — mock accounts and per-account history (2026-12-20)
+
+### What changed
+
+- Added a quiet account bar above the calculator card. A guest sees `Sign in`; a signed-in
+  user sees `Signed in as <name>` and `Sign out`. The calculator itself stays usable
+  without an account.
+- Added `components/AuthControls.jsx`: a Mantine modal with **Sign in / Create account**
+  modes, username, password, password confirmation, inline errors and a loading state.
+  A fresh browser defaults to Create account; surviving accounts default to Sign in.
+- Added `lib/mockAuth.js`: local accounts under `calculator.users`, PBKDF2-SHA-256
+  password hashes with per-account random salts and 100,000 iterations, a session id
+  under `calculator.session`, and per-account history keys under
+  `calculator.history.<userId>`. Guest history remains under `calculator.history`.
+- `App` keeps the current account and its history in one React state object, writes the
+  previous profile's history before switching, and loads the next profile's history.
+  Signing in from guest mode keeps the current expression; signing out clears the
+  expression, result, error, memory and undo/redo stacks before guest history returns.
+  Signing out does not delete the account or its saved history.
+- Keyboard shortcuts are ignored while focus is inside the auth dialog or any form
+  control, so typing a password cannot edit the calculator. The open dialog also blocks
+  Enter/Backspace/Escape from reaching the calculator's key handler.
+- The modal is explicitly local and demo-only. Passwords are not stored as plain text,
+  but all account data is still readable and alterable in browser storage.
+
+### Verification
+
+- `npm run build` succeeds.
+- Node checks: 21 auth/reset assertions covering username/password validation, duplicate
+  accounts, wrong password, hashed storage without plaintext, session persistence,
+  distinct history keys and the undo-stack reset.
+- Headless Chrome checks covered registration, session and history after reload, sign-out
+  clearing the editor and undo stack, guest history under its own key, Bob not seeing
+  Alice's or guest history, wrong-password feedback, and keyboard input inside the
+  dialog not reaching the calculator.
+- The PRD and design system were updated in the same change. The mock has no server:
+  clearing site data removes accounts, sessions and histories, and there is no password
+  recovery or cross-device sync.
+- Documentation validation: 5 token groups, 14 typography levels, 41 components, 24
+  colour tokens, 96 references resolving, both PRD JSON blocks valid, and code fences
+  balanced. The account bar and dialog reuse existing tokens, so no new design token was
+  required.
