@@ -27,6 +27,13 @@ export default function HistoryPanel({ open, items, onToggle, onPick }) {
 
       <Collapse expanded={open}>
         <div id="history-list">
+          {items.length > 0 && (
+            <Text size="xs" c="dimmed" px="sm" pb="xs">
+              {items.some((item) => Array.isArray(item.tree))
+                ? 'Click an expression to edit it, or a result to insert it.'
+                : 'Click a result to insert it.'}
+            </Text>
+          )}
           {items.length === 0 ? (
             <Text size="xs" c="dimmed" px="sm" pb="sm">
               Nothing yet.
@@ -34,14 +41,12 @@ export default function HistoryPanel({ open, items, onToggle, onPick }) {
           ) : (
             <ScrollArea.Autosize mah={170} px="sm" pb="sm">
               <Stack gap={4}>
-                {items.map((item) => (
-                  <UnstyledButton
-                    key={item.id}
-                    onClick={() => onPick(item)}
-                    title="Use this answer"
-                    aria-label={`Use the answer ${item.result} from ${item.text ?? item.expression ?? 'a previous calculation'}`}
-                  >
+                {items.map((item) => {
+                  const text = item.text ?? item.expression ?? ''
+                  const canRestore = Array.isArray(item.tree)
+                  return (
                     <Group
+                      key={item.id}
                       justify="space-between"
                       gap="sm"
                       wrap="nowrap"
@@ -50,15 +55,37 @@ export default function HistoryPanel({ open, items, onToggle, onPick }) {
                       bg="var(--mantine-color-default-hover)"
                       style={{ borderRadius: 'var(--mantine-radius-sm)' }}
                     >
-                      <Text size="xs" c="dimmed" truncate>
-                        {item.text ?? item.expression ?? ''}
-                      </Text>
-                      <Text size="xs" fw={600}>
-                        {item.result}
-                      </Text>
+                      {canRestore ? (
+                        <UnstyledButton
+                          onClick={() => onPick(item, 'restore')}
+                          className="history-action"
+                          title="Edit this expression"
+                          aria-label={`Edit the expression ${text}`}
+                          style={{ flex: 1, minWidth: 0, textAlign: 'left' }}
+                        >
+                          <Text size="xs" c="dimmed" truncate>
+                            {text}
+                          </Text>
+                        </UnstyledButton>
+                      ) : (
+                        <Text size="xs" c="dimmed" truncate style={{ flex: 1, minWidth: 0 }}>
+                          {text}
+                        </Text>
+                      )}
+                      <UnstyledButton
+                        onClick={() => onPick(item)}
+                        className="history-action"
+                        title="Insert this answer"
+                        aria-label={`Insert the answer ${item.result} into the expression`}
+                        style={{ flexShrink: 0 }}
+                      >
+                        <Text size="xs" fw={600}>
+                          {item.result}
+                        </Text>
+                      </UnstyledButton>
                     </Group>
-                  </UnstyledButton>
-                ))}
+                  )
+                })}
               </Stack>
             </ScrollArea.Autosize>
           )}
