@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Center, Paper, Stack, Text, Title } from '@mantine/core'
 import Display from './components/Display'
 import EditControls from './components/EditControls'
@@ -47,6 +47,18 @@ export default function App() {
   const [history, setHistory] = useState(readStoredHistory)
   const [scientific, setScientific] = useState(() => readStoredFlag(SCIENTIFIC_KEY))
   const [historyOpen, setHistoryOpen] = useState(false)
+
+  // A live, non-committing result. Incomplete structures and invalid input have
+  // no preview; only Enter turns a value into an answer that is stored and
+  // offered for copying.
+  const preview = useMemo(() => {
+    if (editor.tree.length === 0) return null
+    try {
+      return formatValue(evaluateTree(editor.tree))
+    } catch {
+      return null
+    }
+  }, [editor.tree])
 
   // Undoing is also an edit as far as the display is concerned: the previous
   // result no longer belongs to the expression on screen.
@@ -145,6 +157,7 @@ export default function App() {
       }
       if (action === 'MR') {
         if (memory === null) return
+        setResult(null)
         apply((tree, cursor) => ops.insertValue(tree, cursor, memory))
         return
       }
@@ -350,6 +363,7 @@ export default function App() {
             onPlaceCursor={placeCursor}
             label={label}
             result={result}
+            preview={preview}
             error={error}
             memorySet={memory !== null}
           />

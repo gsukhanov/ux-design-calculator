@@ -28,13 +28,27 @@ function CopyResultButton({ value }) {
   )
 }
 
-export default function Display({ tree, cursor, onPlaceCursor, label, result, error, memorySet }) {
+export default function Display({
+  tree,
+  cursor,
+  onPlaceCursor,
+  label,
+  result,
+  preview,
+  error,
+  memorySet,
+}) {
   // The answer is typeset too, so scientific notation reads as a power of ten
-  // rather than as "1.245e-12".
+  // rather than as "1.245e-12". The approximation sign marks a preview: only
+  // Enter commits the answer, adds history and offers Copy.
   const resultHtml = useMemo(() => {
     if (result === null) return ''
     return katex.renderToString(`= ${toLatexResult(result)}`, KATEX_OPTIONS)
   }, [result])
+  const previewHtml = useMemo(() => {
+    if (preview === null) return ''
+    return katex.renderToString(`\\approx ${toLatexResult(preview)}`, KATEX_OPTIONS)
+  }, [preview])
 
   return (
     <Paper withBorder radius="md" p="sm">
@@ -63,6 +77,12 @@ export default function Display({ tree, cursor, onPlaceCursor, label, result, er
               />
               <CopyResultButton key={result} value={String(result)} />
             </Group>
+          ) : previewHtml ? (
+            <span
+              className="result-value"
+              /* KaTeX output for the provisional answer */
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
+            />
           ) : null}
         </Group>
       </Stack>
