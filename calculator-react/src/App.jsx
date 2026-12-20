@@ -58,6 +58,10 @@ export default function App() {
     }
   }, [scientific])
 
+  const handleClearHistory = useCallback(() => {
+    setHistory([])
+  }, [])
+
   const apply = useCallback((operation) => {
     setError('')
     setEditor((current) => {
@@ -287,6 +291,7 @@ export default function App() {
             items={history}
             onToggle={() => setHistoryOpen((value) => !value)}
             onPick={handleHistoryPick}
+            onClear={handleClearHistory}
           />
         </Stack>
       </Paper>
