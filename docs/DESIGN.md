@@ -44,6 +44,7 @@ set in a math face.
 |---|---|
 | Empty | Centred white card on a light grey page. Title and hint. The display is blank except for a blinking blue caret at the right edge and a faint `M` bottom-left. Undo and Redo sit below it, both disabled. Mode switch on **Basic**. Memory row, keypad, `History 0` with no Clear action. |
 | Typing a number | Digits collect to the left of the caret; the caret is a thin 2px blue line. |
+| Live preview | With a complete valid expression and no committed answer, the answer line shows a muted `≈` and the provisional value. It has no Copy action and adds no history row. |
 | Empty slot, not focused | A quiet outlined box the width of one digit (e.g. a denominator you have stepped out of). |
 | Empty slot, focused | Only a caret — never a filled or outlined box. |
 | Fraction | Numerator above a rule, denominator below; caret sits inside the focused half. |
@@ -53,7 +54,7 @@ set in a math face.
 | Absolute value | Thin bars on both sides grow with their content; the caret sits inside. |
 | Constants | π and e are typeset in mathematics ink on the baseline, as operands rather than as keys. |
 | Scientific mode open | The collapsible panel shows three rows of three teal keys: `π √ x²` / `e ⁿ√ xⁿ` / `\|x\| ( )`. Basic hides the panel. |
-| Evaluated | The expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. A small Copy action sits to the right of the answer and briefly becomes `Copied`; a rejected clipboard shows red `Copy failed`. |
+| Evaluated | After Enter, the expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. A small Copy action sits to the right of the answer and briefly becomes `Copied`; a rejected clipboard shows red `Copy failed`. Editing returns to the live preview. |
 | History open | The header shows the count, the disclosure caret and a red `Clear` action when entries exist. A hint explains that expressions edit and results insert. Rows read expression on the left (grey, plain text) and answer on the right (near-black, semibold), as two separate targets; newest first, five maximum, scrolling inside 170px. A legacy entry without a tree keeps only the result target. |
 | History cleared | The count is 0, the Clear action disappears and the open panel reads `Nothing yet.` |
 
@@ -225,6 +226,9 @@ typography:
 - **The answer** is typeset too, at 15.2px (0.95rem) in `text-muted`. Values outside
   `1e-6 … 1e9` are written as `m × 10ⁿ`, so scientific answers read as maths rather
   than as `1.245e-12`.
+- **Preview and answer share that level.** The preview uses the same 15.2px result
+  typography and muted colour; `≈` marks it as provisional and `=` marks the committed
+  answer. Do not add a second answer row or a different font for the preview.
 - **Italics belong to variables**, which the product does not have yet. Numbers, signs
   and brackets set upright. Do not italicise a number to make it look "mathy".
 - **Chrome text** keeps the system sans stack; weight 400/500 for structure, 600/700
@@ -257,8 +261,9 @@ spacing:
 - **Display:** the expression area reserves `60px` minimum height so the card does not
   jump when a fraction or power grows; the expression is right-aligned and wraps onto
   multiple lines when it is a tall structure. The answer line is `22px` tall and
-  reserves its space even when empty; the Copy action sits on that line and is also
-  `22px` tall, so it never makes the display taller.
+  reserves its space even when empty. It can show an error, a live preview, or a
+  committed answer with Copy; the Copy action is also `22px` tall, so none of these
+  states changes the display height.
 - **Edit controls:** a right-aligned strip of two text actions (`Undo`, `Redo`)
   immediately under the display, `30px` tall, with no panel or border. It is a separate
   row, not part of the keypad. An action is disabled until its stack has something to
@@ -533,6 +538,12 @@ header, appears only while there is something to clear, and disappears with the 
 remounts the action. `Clear` likewise uses the danger role because it deletes data;
 history holds at most five entries and asks for no confirmation.
 
+**Preview is one line, no action.** A preview and a committed answer share the
+`result-value` style; only `≈` versus `=` and the presence of Copy distinguish them.
+The preview is never a separate panel, never gets its own Copy action, and never enters
+History. Invalid or incomplete input leaves the line empty; `Error` is reserved for
+Enter.
+
 **Expression states, and the one rule that matters:** the slot the cursor is in renders
 as `caret` — the same element as the caret between typed digits. An empty but unfocused
 slot renders as `empty-slot`. There is no third style, and no CSS that turns a box into
@@ -559,6 +570,10 @@ a caret. That rule exists because the two states drifted apart once already.
   than make it unreadable.
 - Do typeset results outside `1e-6 … 1e9` as `m × 10ⁿ`; don't print the language's
   `1.245e-12`.
+- Do mark a live preview with `≈` and a committed answer with `=`. Only a committed
+  answer may show Copy or enter History; a preview is never persisted or copied.
+- Don't show `Error` while the user is still typing; an incomplete expression simply has
+  no preview, and `Error` waits for Enter.
 - Do keep exactly one filled primary button per screen — today that is `=`.
 - Do keep secondary actions (Undo/Redo, Copy, Clear) as quiet text actions, outside the
   keypad and without the primary blue fill. Disabled Undo/Redo stay visible so the
