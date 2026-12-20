@@ -265,6 +265,7 @@ export default function App() {
     const onKeyDown = (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const { key } = event
+      const lowerKey = key.toLowerCase()
 
       if (/^[0-9]$/.test(key)) {
         handleKey(key)
@@ -274,6 +275,10 @@ export default function App() {
         handleKey(key)
       } else if (key === '(' || key === ')') {
         handleKey(key)
+      } else if (lowerKey === 'e' || lowerKey === '\u0435' || event.code === 'KeyE') {
+        // Latin e, Cyrillic е and the physical E key all insert Euler's number,
+        // so the shortcut does not depend on the active keyboard layout.
+        handleKey('e')
       } else if (key === 'ArrowRight') {
         event.preventDefault()
         move(1)
@@ -292,7 +297,7 @@ export default function App() {
       } else if (key === 'Backspace') {
         event.preventDefault()
         handleBackspace()
-      } else if (key === 'Escape' || key.toLowerCase() === 'c') {
+      } else if (key === 'Escape' || lowerKey === 'c') {
         clearAll()
       } else {
         return

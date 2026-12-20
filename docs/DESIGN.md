@@ -13,8 +13,8 @@ description: >-
 
 **Product.** A single-screen calculator for long expressions, used by students and
 office workers who alternate between typing and clicking. It is a two-dimensional
-math editor rather than a text field: pressing `/` builds a stacked fraction, `^`
-builds a raised exponent, `√` and `ⁿ√` build radicals, `|x|` wraps content in
+math editor rather than a text field: pressing `/` builds a stacked fraction, `^` and
+`xⁿ` build raised exponents, `√` and `ⁿ√` build radicals, `|x|` wraps content in
 absolute-value bars, `π` and `e` insert mathematical constants, and brackets are
 structures you can type into. There is no navigation, no accounts and no settings
 surface.
@@ -52,13 +52,13 @@ set in a math face.
 | Square root / brackets | Radical bar over the radicand; brackets that grow with their content. |
 | Absolute value | Thin bars on both sides grow with their content; the caret sits inside. |
 | Constants | π and e are typeset in mathematics ink on the baseline, as operands rather than as keys. |
-| Scientific mode open | The collapsible panel shows two rows of teal keys: `π e √ ⁿ√` / `x² \|x\| ( )`. Basic hides the panel. |
+| Scientific mode open | The collapsible panel shows three rows of three teal keys: `π √ x²` / `e ⁿ√ xⁿ` / `\|x\| ( )`. Basic hides the panel. |
 | Evaluated | The expression stays editable and the answer appears beneath it, typeset and grey, e.g. `= 32.75` or `= 1.24544 × 10⁻¹²`. A small Copy action sits to the right of the answer and briefly becomes `Copied`; a rejected clipboard shows red `Copy failed`. |
 | History open | The header shows the count, the disclosure caret and a red `Clear` action when entries exist. A hint explains that expressions edit and results insert. Rows read expression on the left (grey, plain text) and answer on the right (near-black, semibold), as two separate targets; newest first, five maximum, scrolling inside 170px. A legacy entry without a tree keeps only the result target. |
 | History cleared | The count is 0, the Clear action disappears and the open panel reads `Nothing yet.` |
 
 **Order of elements is fixed:** title → hint → display → edit controls (Undo / Redo) →
-mode switch → memory row → scientific panel (collapsible, two rows) → keypad → history.
+mode switch → memory row → scientific panel (collapsible, three rows) → keypad → history.
 
 ## Colors
 
@@ -97,7 +97,8 @@ colors:
   blue (`#1864AB`) is their label colour, and saturated blue marks exactly three
   things: the `=` key, the selected mode segment, and the **caret**. Nothing else.
 - **Scientific / teal (`#087F5B`)** — scientific keys only (`π`, `e`, `√`, `ⁿ√`, `x²`,
-  `|x|`, `(`, `)`). Teal keeps the scientific panel from reading as "more operators".
+  `xⁿ`, `|x|`, `(`, `)`). Teal keeps the scientific panel from reading as "more
+  operators".
 - **Danger / red (`#C92A2A`)** — destructive and clipboard-failure only. Today that is
   the `C` key, the History `Clear` action and the `Copy failed` state.
 - **Neutrals** — `#F8F9FA` page, `#FFFFFF` card and default keys, `#F1F3F5` quiet fills
@@ -264,11 +265,12 @@ spacing:
   do.
 - **Keypad:** 4-column grid, `10px` gap, keys `48px` tall, `8px` radius. `0` spans two
   columns; `=` spans the last column across the `1 2 3` row and the `0 .` row.
-- **Scientific panel:** the collapsible panel above the main keypad uses the same
-  4-column, `10px`-gap, `48px`-key grid. It has two rows when open — `π e √ ⁿ√` and
-  `x² |x| ( )` — because the constants, the nth root and the modulus extend the
-  scientific toolbox. In Basic it collapses and the card shortens; it never adds a
-  separate surface.
+- **Scientific panel:** the collapsible panel above the main keypad uses a three-column,
+  `10px`-gap, `48px`-key grid. It has three rows when open: `π √ x²`, `e ⁿ√ xⁿ` and
+  `|x| ( )`. The ninth key (the general power) made a fourth column impossible without a
+  smaller key or an orphaned row, so the scientific grid is wider than the main keypad's
+  four columns. In Basic it collapses and the card shortens; it never adds a separate
+  surface.
 - **Memory row:** three equal keys, `32px` tall — deliberately shorter, so it reads as
   a secondary strip.
 - **Mode switch:** full width, `4px` inner padding, `14px` label.
@@ -503,7 +505,7 @@ components:
 |---|---|---|---|
 | Default | card white + border | near-black | digits |
 | Operator | pale blue | deep blue | `÷` `×` `−` `+` |
-| Scientific | pale teal | deep teal | `π` `e` `√` `ⁿ√` `x²` `\|x\|` `(` `)` |
+| Scientific | pale teal | deep teal | `π` `e` `√` `ⁿ√` `x²` `xⁿ` `\|x\|` `(` `)` |
 | Danger | pale red | deep red | `C` |
 | Primary | solid blue | white | `=` |
 
@@ -569,9 +571,11 @@ a caret. That rule exists because the two states drifted apart once already.
   five-entry list.
 - Don't give a new key family a fourth colour: blue = compute, teal = scientific,
   red = destructive or error, grey = chrome.
-- Do keep keypad keys `48px` tall in four columns; muscle memory lives in the layout.
-- Do keep the scientific panel to two rows of four: `π e √ ⁿ√` and `x² |x| ( )`. New
-  scientific keys use the teal scientific role, not a fifth key colour.
+- Do keep main-keypad keys `48px` tall in four columns; muscle memory lives in the
+  layout.
+- Do keep the scientific panel to three rows of three: `π √ x²` / `e ⁿ√ xⁿ` /
+  `|x| ( )`. The extra width per key is deliberate so all nine keys stay `48px` tall and
+  in the teal scientific role; don't shrink the keys to force a fourth column.
 - Don't add shadows to keys, panels or mathematics. One elevation level only.
 - Do use `text-muted-strong` (`#495057`) for text at 12–15px; `text-muted` (`#868E96`)
   measures ≈ 3.3:1 on white and is metadata-only.

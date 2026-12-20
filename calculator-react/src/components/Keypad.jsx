@@ -72,21 +72,24 @@ export default function Keypad({
       {/* Scientific keys use their own colour so the row reads as a separate
           toolbox rather than more of the same operators. */}
       <Collapse expanded={scientific}>
-        <SimpleGrid cols={4} spacing="xs" mt="xs">
+        <SimpleGrid cols={3} spacing="xs" mt="xs">
           <Key variant="light" color="teal" onClick={() => onKey('π')} label="pi constant">
             π
-          </Key>
-          <Key variant="light" color="teal" onClick={() => onKey('e')} label="Euler's number">
-            e
           </Key>
           <Key variant="light" color="teal" onClick={() => onKey('√')} label="square root">
             √
           </Key>
+          <Key variant="light" color="teal" onClick={() => onKey('^2')} label="square">
+            x²
+          </Key>
+          <Key variant="light" color="teal" onClick={() => onKey('e')} label="Euler's number" title="Insert e (keyboard: E)">
+            e
+          </Key>
           <Key variant="light" color="teal" onClick={() => onKey('nthRoot')} label="nth root">
             ⁿ√
           </Key>
-          <Key variant="light" color="teal" onClick={() => onKey('^2')} label="square">
-            x²
+          <Key variant="light" color="teal" onClick={() => onKey('^')} label="power">
+            xⁿ
           </Key>
           <Key variant="light" color="teal" onClick={() => onKey('abs')} label="absolute value">
             |x|
