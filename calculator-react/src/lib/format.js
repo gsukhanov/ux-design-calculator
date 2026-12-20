@@ -40,6 +40,8 @@ function nodeText(node) {
   switch (node.type) {
     case 'number':
       return node.value === '' ? '▢' : node.value
+    case 'constant':
+      return node.name === 'pi' ? 'π' : node.name === 'e' ? 'e' : '?'
     case 'op':
       return node.op
     case 'fraction':

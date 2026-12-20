@@ -72,6 +72,11 @@ function evaluateNode(node) {
       if (node.value === '' || !Number.isFinite(value)) throw new CalcError('Invalid number')
       return value
     }
+    case 'constant': {
+      if (node.name === 'pi') return Math.PI
+      if (node.name === 'e') return Math.E
+      throw new CalcError('Unknown constant')
+    }
     case 'fraction': {
       const numerator = evaluateRow(node.numerator)
       const denominator = evaluateRow(node.denominator)

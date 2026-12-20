@@ -43,6 +43,9 @@ export function serialize(tree, cursor) {
       case 'number':
         inner = node.value === '' ? '\\phantom{0}' : node.value
         break
+      case 'constant':
+        inner = node.name === 'pi' ? '\\pi' : node.name === 'e' ? 'e' : '\\text{?}'
+        break
       case 'op':
         inner = node.op === '*' ? '\\cdot' : node.op
         break

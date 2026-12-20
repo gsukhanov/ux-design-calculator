@@ -18,6 +18,7 @@ const nextId = () => `n${(idCounter += 1)}`
 export class TreeError extends Error {}
 
 export const numberNode = (value = '') => ({ id: nextId(), type: 'number', value })
+export const constantNode = (name) => ({ id: nextId(), type: 'constant', name })
 export const opNode = (op) => ({ id: nextId(), type: 'op', op })
 export const fractionNode = (numerator = [], denominator = []) => ({
   id: nextId(),
@@ -119,6 +120,21 @@ export function insertValue(tree, cursor, value) {
   return {
     tree: setRow(tree, cursor.path, (r) => [...r.slice(0, cursor.index), ...nodes, ...r.slice(cursor.index)]),
     cursor: { ...cursor, index: cursor.index + nodes.length },
+  }
+}
+
+// Constants are atoms like digits, but they never merge with a neighbouring
+// number. Adjacent operands are multiplied implicitly by the evaluator, as they
+// already are for roots and groups ("2pi").
+export function insertConstant(tree, cursor, name) {
+  const node = constantNode(name)
+  return {
+    tree: setRow(tree, cursor.path, (r) => [
+      ...r.slice(0, cursor.index),
+      node,
+      ...r.slice(cursor.index),
+    ]),
+    cursor: { ...cursor, index: cursor.index + 1 },
   }
 }
 
